@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Isle of Fortune — Island Trading Port</title>
+<style>
+  :root{
+    --sea:#1b6f8c; --sea2:#1f8aa8; --sand:#e8d3a0; --grass:#6fb86a;
+    --gold:#ffce4f; --panel:rgba(13,28,38,0.86); --panel2:rgba(20,42,55,0.92);
+    --ink:#eaf6ff; --muted:#9fc0cf; --good:#5fe08a; --bad:#ff6b6b; --line:rgba(255,255,255,.10);
+    --accent:#36c8e0;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a1620;color:var(--ink);
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas{display:block;position:absolute;inset:0}
+  #game{position:absolute;inset:0;cursor:grab}
+  #game.panning{cursor:grabbing}
+  #game.placing{cursor:crosshair}
+  .hidden{display:none !important}
+
+  /* ---------- Top resource bar ---------- */
+  #topbar{position:absolute;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:4px;
+    padding:0 10px;background:linear-gradient(180deg,rgba(8,18,26,.95),rgba(8,18,26,.55));
+    backdrop-filter:blur(6px);border-bottom:1px solid var(--line);z-index:20;flex-wrap:wrap}
+  .res{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:9px;background:rgba(255,255,255,.05);
+    min-width:78px}
+  .res .ic{font-size:18px;width:20px;text-align:center}
+  .res .col{display:flex;flex-direction:column;line-height:1.05}
+  .res .v{font-weight:bold;font-size:15px}
+  .res .l{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .res .rate{font-size:10px;font-weight:bold}
+  .pos{color:var(--good)} .neg{color:var(--bad)}
+  #spacer{flex:1}
+  #datebox{text-align:right;padding:4px 10px}
+  #datebox .v{font-weight:bold;font-size:15px}
+  #datebox .l{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+
+  /* ---------- Bottom build bar ---------- */
+  #buildbar{position:absolute;left:0;right:0;bottom:0;z-index:20;
+    background:linear-gradient(0deg,rgba(8,18,26,.96),rgba(8,18,26,.6));backdrop-filter:blur(6px);
+    border-top:1px solid var(--line);padding:6px 8px 8px}
+  #cats{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+  .cat{padding:5px 11px;border-radius:8px;background:rgba(255,255,255,.06);font-size:12px;cursor:pointer;
+    border:1px solid transparent}
+  .cat.active{background:var(--accent);color:#04222b;font-weight:bold;border-color:#bff1fb}
+  #builds{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px}
+  .bcard{flex:0 0 auto;width:96px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:7px 6px;cursor:pointer;text-align:center;transition:transform .08s,border-color .1s;position:relative}
+  .bcard:hover{transform:translateY(-3px);border-color:var(--accent)}
+  .bcard.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+  .bcard.locked{opacity:.45;cursor:not-allowed}
+  .bcard .em{font-size:26px;line-height:1}
+  .bcard .nm{font-size:11px;font-weight:bold;margin-top:3px}
+  .bcard .cost{font-size:10px;color:var(--muted);margin-top:3px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  .bcard .cost b{color:var(--gold)} .bcard .cost i{color:#c79a6a;font-style:normal}
+  .bcard.cantafford .cost{color:var(--bad)}
+  .tool{flex:0 0 auto;width:64px}
+
+  /* ---------- Right info / controls ---------- */
+  #side{position:absolute;right:8px;top:64px;width:236px;z-index:18;display:flex;flex-direction:column;gap:8px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 11px;font-size:12.5px}
+  .card h3{margin:0 0 7px;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--accent)}
+  .row{display:flex;justify-content:space-between;margin:3px 0}
+  .row .k{color:var(--muted)}
+  .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;margin:4px 0 8px}
+  .bar > i{display:block;height:100%;border-radius:5px;transition:width .3s}
+  .goal{margin:7px 0}
+  .goal .top{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:2px}
+  #infoCard{display:none}
+  #infoCard .em{font-size:30px}
+  #demolishBtn{margin-top:8px;width:100%;padding:7px;border-radius:8px;background:#5a2030;color:#ffd9d9;
+    border:1px solid #8a3047;cursor:pointer;font-weight:bold;font-size:12px}
+  #demolishBtn:hover{background:#73263c}
+
+  /* ---------- Controls (speed/tax) ---------- */
+  #controls{position:absolute;left:8px;top:64px;width:210px;z-index:18}
+  .speeds{display:flex;gap:5px;margin-bottom:8px}
+  .sp{flex:1;padding:6px 0;border-radius:8px;background:rgba(255,255,255,.06);text-align:center;cursor:pointer;font-weight:bold;font-size:13px;border:1px solid transparent}
+  .sp.active{background:var(--gold);color:#3a2a00;border-color:#fff0c0}
+  #taxrow{display:flex;align-items:center;gap:8px}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  #taxval{font-weight:bold;width:38px;text-align:right}
+
+  /* ---------- Toasts ---------- */
+  #toasts{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+  .toast{background:var(--panel2);border:1px solid var(--line);padding:8px 16px;border-radius:20px;font-size:13px;
+    animation:pop .3s ease;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+  .toast.good{border-color:var(--good)} .toast.bad{border-color:var(--bad)} .toast.info{border-color:var(--accent)}
+  @keyframes pop{from{transform:translateY(-12px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+  /* ---------- Modal / start / end ---------- */
+  #overlay{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 30%,rgba(20,70,90,.55),rgba(4,12,18,.92));backdrop-filter:blur(3px)}
+  .modal{width:min(560px,92vw);background:var(--panel2);border:1px solid var(--line);border-radius:18px;padding:26px 28px;
+    box-shadow:0 20px 60px rgba(0,0,0,.6);text-align:center}
+  .modal h1{margin:0 0 4px;font-size:34px;letter-spacing:1px;
+    background:linear-gradient(90deg,#ffe08a,#ffce4f,#36c8e0);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .modal .sub{color:var(--muted);margin-bottom:16px;font-size:14px}
+  .modal p{font-size:13.5px;line-height:1.55;color:#d6ebf5;text-align:left}
+  .modal ul{text-align:left;font-size:13px;line-height:1.6;color:#cfe6f0;padding-left:18px}
+  .btn{margin-top:16px;padding:12px 30px;border-radius:12px;border:none;cursor:pointer;font-size:16px;font-weight:bold;
+    background:linear-gradient(180deg,#ffd861,#ffbf3c);color:#3a2a00;box-shadow:0 6px 18px rgba(255,190,60,.35)}
+  .btn:hover{filter:brightness(1.06)}
+  .btn.alt{background:linear-gradient(180deg,#46d2e6,#27aec6);color:#04222b}
+  .goalbox{display:flex;gap:10px;justify-content:center;margin:14px 0;flex-wrap:wrap}
+  .goalpill{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:13px}
+  .goalpill b{display:block;font-size:20px;color:var(--gold)}
+  #endTitle.win{color:#ffe08a}
+  .help-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;text-align:left;font-size:12.5px;margin-top:6px}
+
+  /* hint line */
+  #hint{position:absolute;left:50%;bottom:128px;transform:translateX(-50%);z-index:15;font-size:12.5px;color:#cfe6f0;
+    background:rgba(8,18,26,.7);padding:5px 14px;border-radius:16px;pointer-events:none;border:1px solid var(--line)}
+  #helpBtn{position:absolute;right:10px;bottom:128px;z-index:19;width:34px;height:34px;border-radius:50%;
+    background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-weight:bold;cursor:pointer;font-size:16px}
+  @media (max-width:720px){
+    #side{display:none} .res{min-width:0}
+  }
+</style>
+</head>
+<body>
+<div id="game" class="placing">
+  <canvas id="cv"></canvas>
+</div>
+
+<!-- Top resources -->
+<div id="topbar">
+  <div class="res"><div class="ic">💰</div><div class="col"><span class="v" id="rGold">0</span><span class="l">Gold</span></div><span class="rate" id="rGoldRate"></span></div>
+  <div class="res"><div class="ic">👥</div><div class="col"><span class="v" id="rPop">0</span><span class="l">People</span></div></div>
+  <div class="res"><div class="ic">🍞</div><div class="col"><span class="v" id="rFood">0</span><span class="l">Food</span></div><span class="rate" id="rFoodRate"></span></div>
+  <div class="res"><div class="ic">🪵</div><div class="col"><span class="v" id="rWood">0</span><span class="l">Wood</span></div></div>
+  <div class="res"><div class="ic">🥃</div><div class="col"><span class="v" id="rRum">0</span><span class="l">Rum</span></div></div>
+  <div class="res"><div class="ic">🧵</div><div class="col"><span class="v" id="rCloth">0</span><span class="l">Cloth</span></div></div>
+  <div class="res"><div class="ic">😊</div><div class="col"><span class="v" id="rHappy">0%</span><span class="l">Happiness</span></div></div>
+  <div class="res"><div class="ic">💼</div><div class="col"><span class="v" id="rJobs">0/0</span><span class="l">Jobs/Workers</span></div></div>
+  <div id="spacer"></div>
+  <div id="datebox"><div class="v" id="rDate">Year 1</div><div class="l" id="rSeason">Spring</div></div>
+</div>
+
+<!-- Left controls -->
+<div id="controls">
+  <div class="card">
+    <h3>⏱ Time</h3>
+    <div class="speeds">
+      <div class="sp" data-sp="0">❚❚</div>
+      <div class="sp active" data-sp="1">▶</div>
+      <div class="sp" data-sp="2">▶▶</div>
+      <div class="sp" data-sp="4">▶▶▶</div>
+    </div>
+    <h3>🏛 Tax Rate</h3>
+    <div id="taxrow"><input type="range" id="tax" min="0" max="40" value="12"><span id="taxval">12%</span></div>
+    <div class="row" style="margin-top:6px"><span class="k">Tax income</span><span id="taxInc">+0/mo</span></div>
+  </div>
+</div>
+
+<!-- Right info + goals -->
+<div id="side">
+  <div class="card" id="goalCard">
+    <h3>🎯 Victory Goals</h3>
+    <div id="goals"></div>
+    <div class="row" style="margin-top:4px"><span class="k">Treasury health</span><span id="solvency">OK</span></div>
+  </div>
+  <div class="card" id="infoCard"></div>
+</div>
+
+<div id="hint">Drag to pan · Scroll to zoom · Pick a building below</div>
+<button id="helpBtn">?</button>
+
+<!-- Build bar -->
+<div id="buildbar">
+  <div id="cats"></div>
+  <div id="builds"></div>
+</div>
+
+<div id="toasts"></div>
+
+<!-- Start / overlay -->
+<div id="overlay">
+  <div class="modal" id="startModal">
+    <h1>⚓ Isle of Fortune</h1>
+    <div class="sub">Build a thriving island trading port</div>
+    <p>You're the new governor of a small island. Settle colonists, farm the land, distill <b>rum</b> and weave <b>cloth</b>, then ship them off the docks for <b>gold</b>. Keep your people fed and happy — and don't go bankrupt.</p>
+    <div class="goalbox">
+      <div class="goalpill"><b id="gp1">400</b>People</div>
+      <div class="goalpill"><b id="gp2">15k</b>Treasury</div>
+      <div class="goalpill"><b id="gp3">60%</b>Happiness</div>
+    </div>
+    <ul>
+      <li><b>🏠 Houses</b> hold colonists. <b>🎣 Fishing &amp; 🌾 Farms</b> feed them.</li>
+      <li><b>🌱 Plantations → 🏭 Workshops</b> turn crops into rum &amp; cloth.</li>
+      <li><b>⚓ Docks</b> export goods for gold. <b>🛒 Markets &amp; 🍺 Taverns</b> keep people happy.</li>
+      <li>Every building needs <b>workers</b> — grow your population to staff them.</li>
+    </ul>
+    <button class="btn" id="startBtn">Set Sail ⛵</button>
+  </div>
+
+  <div class="modal hidden" id="endModal">
+    <h1 id="endTitle">Game Over</h1>
+    <div class="sub" id="endSub"></div>
+    <div class="goalbox" id="endStats"></div>
+    <button class="btn alt" id="restartBtn">Play Again</button>
+  </div>
+
+  <div class="modal hidden" id="helpModal">
+    <h1 style="font-size:26px">📖 How to Play</h1>
+    <p style="margin-top:4px">Grow income by building the full chain: <b>Plantation → Workshop → Dock</b>. A distillery turns sugar into rum; a weaver turns cotton into cloth; docks ship them for gold.</p>
+    <div class="help-grid">
+      <div>🖱️ <b>Drag</b> empty land to pan</div>
+      <div>🔍 <b>Scroll / pinch</b> to zoom</div>
+      <div>🏗️ <b>Click</b> a building, then a tile</div>
+      <div>⛏️ <b>Bulldoze</b> tool removes (50% refund)</div>
+      <div>🎣 Fishing/Docks need <b>coast</b></div>
+      <div>💼 Low workers = low output</div>
+      <div>🍞 No food = people starve &amp; leave</div>
+      <div>🏛️ High taxes anger people</div>
+    </div>
+    <button class="btn" id="closeHelp">Got it</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   ISLE OF FORTUNE — isometric island trading-port city builder
+   Single-file. No dependencies.
+   ============================================================ */
+
+const TAU = Math.PI*2;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const fmt=n=>{ n=Math.round(n);
+  if(Math.abs(n)>=1e6) return (n/1e6).toFixed(2)+'M';
+  if(Math.abs(n)>=10000) return (n/1000).toFixed(1)+'k';
+  return n.toLocaleString(); };
+
+/* ---------- value-noise for island shape ---------- */
+function makeNoise(seed){
+  const p=new Uint8Array(512); const perm=[];
+  for(let i=0;i<256;i++) perm[i]=i;
+  let s=seed>>>0;
+  const rnd=()=>{ s^=s<<13; s^=s>>>17; s^=s<<5; return (s>>>0)/4294967296; };
+  for(let i=255;i>0;i--){ const j=(rnd()*(i+1))|0; [perm[i],perm[j]]=[perm[j],perm[i]]; }
+  for(let i=0;i<512;i++) p[i]=perm[i&255];
+  const fade=t=>t*t*t*(t*(t*6-15)+10);
+  const grad=(h,x,y)=>{ const u=(h&1)?x:-x, v=(h&2)?y:-y; return u+v; };
+  return (x,y)=>{
+    const X=Math.floor(x)&255, Y=Math.floor(y)&255;
+    x-=Math.floor(x); y-=Math.floor(y);
+    const u=fade(x), v=fade(y);
+    const a=p[X]+Y, b=p[X+1]+Y;
+    return lerp(lerp(grad(p[a],x,y),grad(p[b],x-1,y),u),
+               lerp(grad(p[a+1],x,y-1),grad(p[b+1],x-1,y-1),u),v);
+  };
+}
+
+/* ---------- Tile types ---------- */
+const T={ SEA:0, COAST:1, BEACH:2, GRASS:3, FOREST:4, ROCK:5 };
+
+/* ---------- Building definitions ---------- */
+// produce/consume are per "month" at full efficiency & full staff.
+const BUILDINGS={
+  /* housing */
+  house:   {cat:'home', name:'Cottage', em:'🏠', g:55, w:8, up:1, jobs:0, cap:8,
+            desc:'Houses 8 colonists. Build plenty — workers run everything.', h:18},
+  manor:   {cat:'home', name:'Manor', em:'🏡', g:180, w:30, up:3, jobs:0, cap:24, needPop:60,
+            desc:'A larger home for 24 colonists.', h:24},
+  /* food */
+  fishery: {cat:'food', name:'Fishing Wharf', em:'🎣', g:90, w:18, up:2, jobs:4, coast:true,
+            prod:{food:18}, desc:'Catches 18 food/mo. Must sit on the coast.', h:14},
+  farm:    {cat:'food', name:'Farm', em:'🌾', g:70, w:14, up:1, jobs:3, land:[T.GRASS],
+            prod:{food:12}, desc:'Grows 12 food/mo on grassland.', h:10},
+  /* raw crops */
+  sugar:   {cat:'crop', name:'Sugar Plantation', em:'🌱', g:110, w:20, up:2, jobs:5, land:[T.GRASS],
+            prod:{sugar:7}, desc:'Harvests 7 sugar/mo (raw material for rum).', h:12},
+  cotton:  {cat:'crop', name:'Cotton Plantation', em:'☘️', g:110, w:20, up:2, jobs:5, land:[T.GRASS],
+            prod:{cotton:7}, desc:'Harvests 7 cotton/mo (raw material for cloth).', h:12},
+  lumber:  {cat:'crop', name:'Lumber Camp', em:'🪓', g:50, w:0, up:1, jobs:3, near:T.FOREST,
+            prod:{wood:8}, desc:'Cuts 8 wood/mo. Build next to forest.', h:16},
+  /* industry */
+  distill: {cat:'work', name:'Rum Distillery', em:'🏭', g:160, w:40, up:3, jobs:6,
+            cons:{sugar:7}, prod:{rum:6}, desc:'Turns sugar into 6 rum/mo. Rum sells high.', h:26},
+  weaver:  {cat:'work', name:'Weaver\'s Mill', em:'🧶', g:160, w:40, up:3, jobs:6,
+            cons:{cotton:7}, prod:{cloth:6}, desc:'Weaves cotton into 6 cloth/mo.', h:26},
+  /* trade & logistics */
+  dock:    {cat:'trade', name:'Trade Dock', em:'⚓', g:220, w:50, up:4, jobs:4, coast:true,
+            exportCap:24, desc:'Ships rum & cloth abroad for gold. Coast only.', h:14},
+  warehouse:{cat:'trade', name:'Warehouse', em:'📦', g:120, w:28, up:2, jobs:1, store:250,
+            desc:'+250 storage for all goods.', h:20},
+  market:  {cat:'service', name:'Market', em:'🛒', g:120, w:26, up:2, jobs:2, service:'market', radius:5, joy:18,
+            desc:'Raises happiness of nearby homes (range 5).', h:18},
+  tavern:  {cat:'service', name:'Tavern', em:'🍺', g:100, w:22, up:2, jobs:2, service:'tavern', radius:4, joy:14,
+            desc:'Cheer for nearby homes (range 4).', h:20},
+  townhall:{cat:'service', name:'Town Hall', em:'🏛️', g:0, w:0, up:0, jobs:0, unique:true,
+            desc:'Seat of government. Collects taxes.', h:30},
+};
+const CATS=[
+  {id:'home', name:'Housing', em:'🏠'},
+  {id:'food', name:'Food', em:'🍞'},
+  {id:'crop', name:'Crops', em:'🌱'},
+  {id:'work', name:'Industry', em:'🏭'},
+  {id:'trade', name:'Trade', em:'⚓'},
+  {id:'service', name:'Civic', em:'🏛️'},
+];
+
+/* ============================================================ */
+const GW=26, GH=26;            // grid size
+let TILE_W=64, TILE_H=32;      // base iso tile size
+const cv=document.getElementById('cv');
+const ctx=cv.getContext('2d');
+const gameEl=document.getElementById('game');
+
+let G;  // game state
+function newGame(){
+  G={
+    map:[], build:[],            // tile type grid, building grid
+    gold:1300, wood:160, food:60, sugar:0, cotton:0, rum:0, cloth:0,
+    pop:8, happy:60, taxRate:0.12,
+    month:0, speed:1, deficitMonths:0,
+    rumPrice:16, clothPrice:19,
+    selected:null, hoverTile:null, picked:null,   // picked = building key or 'bulldoze'
+    cam:{x:0,y:0,zoom:1}, ships:[], floats:[], particles:[],
+    over:false, win:false, started:false,
+    last:{ goldRate:0, foodRate:0, taxInc:0, jobs:0, workers:0, exported:0 },
+    storageCap:300, time:0,
+  };
+  generateIsland();
+}
+
+/* ---------- Island generation ---------- */
+function generateIsland(){
+  const seed=(Math.random()*1e9)|0;
+  const noise=makeNoise(seed);
+  const noise2=makeNoise(seed^0x9e3779b9);
+  G.map=[]; G.build=[];
+  const cx=(GW-1)/2, cy=(GH-1)/2, R=Math.min(GW,GH)*0.46;
+  for(let y=0;y<GH;y++){
+    const mr=[], br=[];
+    for(let x=0;x<GW;x++){
+      const dx=(x-cx)/R, dy=(y-cy)/R;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      const n=noise(x*0.18,y*0.18)*0.34 + noise(x*0.4,y*0.4)*0.12;
+      const e=1 - d + n;          // elevation-ish
+      let t;
+      if(e<0.16) t=T.SEA;
+      else if(e<0.30) t=T.COAST;
+      else if(e<0.40) t=T.BEACH;
+      else {
+        const f=noise2(x*0.3+10,y*0.3+10);
+        if(e>0.92 && f>0.25) t=T.ROCK;
+        else if(f>0.30) t=T.FOREST;
+        else t=T.GRASS;
+      }
+      mr.push(t); br.push(null);
+    }
+    G.map.push(mr); G.build.push(br);
+  }
+  // ensure a solid center for the town hall
+  const hx=Math.round(cx), hy=Math.round(cy);
+  for(let y=hy-1;y<=hy+1;y++) for(let x=hx-1;x<=hx+1;x++){
+    if(G.map[y]&&G.map[y][x]!==undefined && G.map[y][x]<T.BEACH) G.map[y][x]=T.GRASS;
+  }
+  placeBuilding(hx,hy,'townhall',true);
+  // center camera on town hall
+  centerOn(hx,hy);
+}
+
+function centerOn(gx,gy){
+  const sx=(gx-gy)*(TILE_W/2);
+  const sy=(gx+gy)*(TILE_H/2);
+  G.cam.x = cv.width/2 - sx*G.cam.zoom;
+  G.cam.y = cv.height/2 - sy*G.cam.zoom - 60;
+}
+
+/* ---------- iso projection ---------- */
+function iso(gx,gy){
+  const z=G.cam.zoom;
+  return {
+    x: G.cam.x + (gx-gy)*(TILE_W/2)*z,
+    y: G.cam.y + (gx+gy)*(TILE_H/2)*z
+  };
+}
+function screenToGrid(sx,sy){
+  const z=G.cam.zoom;
+  const x=(sx-G.cam.x)/z, y=(sy-G.cam.y)/z;
+  const gx=(x/(TILE_W/2)+y/(TILE_H/2))/2;
+  const gy=(y/(TILE_H/2)-x/(TILE_W/2))/2;
+  return {gx:Math.floor(gx), gy:Math.floor(gy)};
+}
+
+/* ---------- building helpers ---------- */
+function inBounds(x,y){ return x>=0&&y>=0&&x<GW&&y<GH; }
+function isLand(t){ return t>=T.BEACH; }
+function adjToWater(x,y){
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+    const nx=x+dx,ny=y+dy;
+    if(inBounds(nx,ny)&&G.map[ny][nx]<=T.COAST) return true;
+  }
+  return false;
+}
+function adjToTile(x,y,t){
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){
+    const nx=x+dx,ny=y+dy;
+    if(inBounds(nx,ny)&&G.map[ny][nx]===t) return true;
+  }
+  return false;
+}
+function canPlace(x,y,key){
+  if(!inBounds(x,y)) return {ok:false,why:'Out of bounds'};
+  const def=BUILDINGS[key];
+  const t=G.map[y][x];
+  if(G.build[y][x]) return {ok:false,why:'Occupied'};
+  if(!isLand(t)) return {ok:false,why:'Must build on land'};
+  if(def.land && !def.land.includes(t)) return {ok:false,why:'Needs grassland'};
+  if(def.coast && !adjToWater(x,y)) return {ok:false,why:'Must touch the coast'};
+  if(def.near!==undefined && !adjToTile(x,y,def.near)) return {ok:false,why:'Must be near forest'};
+  if(def.unique && countBuilding(key)>0) return {ok:false,why:'Only one allowed'};
+  if(def.needPop && G.pop<def.needPop) return {ok:false,why:'Need '+def.needPop+' people'};
+  if(G.gold<def.g) return {ok:false,why:'Not enough gold'};
+  if(G.wood<def.w) return {ok:false,why:'Not enough wood'};
+  return {ok:true};
+}
+function placeBuilding(x,y,key,free){
+  const def=BUILDINGS[key];
+  if(!free){ G.gold-=def.g; G.wood-=def.w; }
+  G.build[y][x]={key, x, y, eff:1, born:G.month};
+  recalcStorage();
+}
+function removeBuilding(x,y){
+  const b=G.build[y][x];
+  if(!b) return;
+  if(BUILDINGS[b.key].unique) { toast('The Town Hall cannot be removed','bad'); return; }
+  const def=BUILDINGS[b.key];
+  G.gold+=Math.floor(def.g*0.5); G.wood+=Math.floor(def.w*0.5);
+  G.build[y][x]=null;
+  if(G.selected===b) { G.selected=null; updateInfo(); }
+  recalcStorage();
+  spawnFloat(x,y,'-',  '#ffd9d9');
+}
+function countBuilding(key){
+  let n=0; for(let y=0;y<GH;y++)for(let x=0;x<GW;x++) if(G.build[y][x]&&G.build[y][x].key===key) n++;
+  return n;
+}
+function forEachBuilding(fn){
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){ const b=G.build[y][x]; if(b) fn(b); }
+}
+function recalcStorage(){
+  let s=300; forEachBuilding(b=>{ const d=BUILDINGS[b.key]; if(d.store) s+=d.store; });
+  G.storageCap=s;
+}
+
+/* ============================================================
+   SIMULATION  — advance one month
+   ============================================================ */
+function simMonth(){
+  if(G.over) return;
+  G.month++;
+
+  // --- workforce ---
+  let jobs=0; forEachBuilding(b=>{ jobs+=BUILDINGS[b.key].jobs; });
+  const workers=Math.floor(G.pop);
+  const globalEff = jobs>0 ? clamp(workers/jobs,0,1) : 1;
+  G.last.jobs=jobs; G.last.workers=workers;
+
+  // --- production (two passes: raw then processing) ---
+  const cap=G.storageCap;
+  const add=(res,amt)=>{ G[res]=clamp(G[res]+amt,0,res==='gold'?Infinity:cap); };
+
+  // pass 1: raw producers (food, wood, sugar, cotton)
+  forEachBuilding(b=>{
+    const d=BUILDINGS[b.key];
+    b.eff=globalEff;
+    if(d.prod && !d.cons){
+      for(const r in d.prod) add(r, d.prod[r]*globalEff);
+    }
+  });
+  // pass 2: processors (consume raw -> finished) limited by available input
+  forEachBuilding(b=>{
+    const d=BUILDINGS[b.key];
+    if(d.cons){
+      let ratio=globalEff;
+      for(const r in d.cons){
+        const need=d.cons[r]*globalEff;
+        if(need>0) ratio=Math.min(ratio, G[r]/Math.max(need,0.0001));
+      }
+      ratio=clamp(ratio,0,globalEff); b.eff=ratio;
+      for(const r in d.cons) G[r]=clamp(G[r]-d.cons[r]*ratio,0,cap);
+      for(const r in d.prod) add(r, d.prod[r]*ratio);
+    }
+  });
+
+  // --- food consumption ---
+  const need=G.pop*0.5;
+  const foodBefore=G.food;
+  G.food-=need;
+  let starving=false;
+  if(G.food<0){ starving=true; G.food=0; }
+  G.last.foodRate = (foodBefore - need) - foodBefore + (foodBefore<G.food?0:0); // recomputed below
+
+  // --- trade / exports ---
+  let exportCap=0; forEachBuilding(b=>{ const d=BUILDINGS[b.key]; if(d.exportCap) exportCap+=d.exportCap*b.eff; });
+  let income=0, exported=0;
+  if(exportCap>0){
+    // sell rum first then cloth, splitting capacity
+    const sell=(res,price)=>{
+      let q=Math.min(G[res], exportCap*0.6);
+      q=Math.min(q, exportCap-exported);
+      if(q>0){ G[res]-=q; income+=q*price; exported+=q;
+        // supply pressure lowers price; scarcity recovers it
+        if(res==='rum') G.rumPrice=clamp(G.rumPrice-q*0.04+0.5, 8, 30);
+        else G.clothPrice=clamp(G.clothPrice-q*0.04+0.5, 8, 34);
+      }
+    };
+    sell('rum', G.rumPrice);
+    sell('cloth', G.clothPrice);
+  }
+  // prices drift back up when not flooded + market noise
+  G.rumPrice=clamp(G.rumPrice+0.4+(Math.random()-0.5)*0.8, 8, 30);
+  G.clothPrice=clamp(G.clothPrice+0.4+(Math.random()-0.5)*0.9, 8, 34);
+  G.last.exported=exported;
+  if(exported>0) spawnExportShip(income);
+
+  // --- taxes & upkeep ---
+  const employed=Math.min(workers,jobs);
+  const taxInc = employed*G.taxRate*4.2;
+  let upkeep=0; forEachBuilding(b=>{ upkeep+=BUILDINGS[b.key].up; });
+  G.last.taxInc=taxInc;
+  const goldBefore=G.gold;
+  G.gold += income + taxInc - upkeep;
+  G.last.goldRate = G.gold-goldBefore;
+
+  // --- housing capacity ---
+  let capPop=0; forEachBuilding(b=>{ capPop+=BUILDINGS[b.key].cap||0; });
+
+  // --- service / happiness coverage ---
+  let homes=0, covered=0, joyBonus=0;
+  forEachBuilding(b=>{
+    if((BUILDINGS[b.key].cap||0)>0){
+      homes++;
+      let best=0;
+      forEachBuilding(s=>{
+        const sd=BUILDINGS[s.key];
+        if(sd.service){
+          const dist=Math.abs(s.x-b.x)+Math.abs(s.y-b.y);
+          if(dist<=sd.radius) best=Math.max(best, sd.joy);
+        }
+      });
+      if(best>0){ covered++; joyBonus+=best; }
+    }
+  });
+  const coverRatio = homes>0?covered/homes:0;
+  const avgJoy = covered>0?joyBonus/covered:0;
+
+  // --- happiness target ---
+  // Baseline 60 so a fed colony at a fair tax slowly grows; services & low
+  // taxes push it higher, famine / heavy taxes / unemployment drag it down.
+  let target=60;
+  target -= (G.taxRate*100 - 12);              // taxes above 12% hurt
+  target += coverRatio*avgJoy*0.9;             // civic services
+  if(G.food>need*3) target+=8;                 // well-fed surplus
+  if(starving) target-=35;                      // famine
+  if(capPop>0 && G.pop>=capPop) target-=6;     // crowding (no homes to grow)
+  if(jobs>0 && workers>jobs){                   // unemployment (capped, mild)
+    target -= Math.min(6, (workers-jobs)/Math.max(workers,1)*12);
+  }
+  target=clamp(target,0,100);
+  G.happy = clamp(lerp(G.happy,target,0.25),0,100);
+
+  // --- population dynamics ---
+  // Growth is gated by sustainable food FLOW (production vs. consumption),
+  // not the stockpile — storage capacity must never silently cap population.
+  const foodFlow = computeFoodRate();
+  if(starving){
+    const loss=Math.ceil(G.pop*0.08)+1; G.pop=Math.max(0,G.pop-loss);
+    if(!G._famineWarn){ toast('⚠ Famine! People are leaving — build more food','bad'); G._famineWarn=6; }
+  } else if(G.happy<32){
+    G.pop=Math.max(0,G.pop-Math.ceil(G.pop*0.04));
+    if(!G._unhappyWarn){ toast('😟 Your people are unhappy and leaving','bad'); G._unhappyWarn=8; }
+  } else if(G.pop<capPop && G.happy>=50 && foodFlow>0){
+    const growth=Math.max(1, Math.floor((capPop-G.pop)*0.06));
+    G.pop+=growth;
+  }
+  if(G._famineWarn>0) G._famineWarn--; if(G._unhappyWarn>0) G._unhappyWarn--;
+  // recompute food rate for display
+  G.last.foodRate = computeFoodRate();
+
+  // --- solvency / lose ---
+  if(G.gold<0){ G.deficitMonths++; if(G.deficitMonths===1) toast('💸 In debt! Raise taxes or cut upkeep','bad'); }
+  else { G.deficitMonths=0; }
+  if(G.deficitMonths>=6){ endGame(false,'Your treasury collapsed — the colony is bankrupt.'); return; }
+  if(G.pop<=0 && G.month>3){ endGame(false,'Everyone abandoned the island.'); return; }
+
+  // --- win ---
+  if(G.pop>=GOAL.pop && G.gold>=GOAL.gold && G.happy>=GOAL.happy){
+    endGame(true,'You built a flourishing trade empire!'); return;
+  }
+}
+
+function computeFoodRate(){
+  let food=0; forEachBuilding(b=>{ const d=BUILDINGS[b.key]; if(d.prod&&d.prod.food) food+=d.prod.food*b.eff; });
+  return food - G.pop*0.5;
+}
+
+const GOAL={pop:400, gold:15000, happy:60};
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+const tileColors={
+  [T.GRASS]:['#74c06a','#5aa455','#3f7d3c'],
+  [T.FOREST]:['#4f9e57','#3f8247','#2c5f33'],
+  [T.BEACH]:['#ecd9a4','#dcc488','#b89f64'],
+  [T.ROCK]:['#9aa0a6','#7e858c','#565d63'],
+  [T.COAST]:['#3aa9c4','#2e90ad','#226f86'],
+};
+function tileTopColor(t,x,y){
+  if(t===T.SEA||t===T.COAST){
+    const w=Math.sin(G.time*1.4 + x*0.6 + y*0.4)*0.5+0.5;
+    const base = t===T.SEA? [27,111,140] : [46,144,173];
+    const hi = t===T.SEA? [40,140,170] : [70,180,205];
+    return `rgb(${lerp(base[0],hi[0],w)|0},${lerp(base[1],hi[1],w)|0},${lerp(base[2],hi[2],w)|0})`;
+  }
+  return tileColors[t][0];
+}
+
+function drawDiamond(p,w,h,fill){
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+  ctx.lineTo(p.x+w/2, p.y+h/2);
+  ctx.lineTo(p.x, p.y+h);
+  ctx.lineTo(p.x-w/2, p.y+h/2);
+  ctx.closePath();
+  ctx.fillStyle=fill; ctx.fill();
+}
+
+function render(){
+  const z=G.cam.zoom;
+  const tw=TILE_W*z, th=TILE_H*z;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  // ocean backdrop gradient
+  const grd=ctx.createLinearGradient(0,0,0,cv.height);
+  grd.addColorStop(0,'#10516a'); grd.addColorStop(1,'#0a3346');
+  ctx.fillStyle=grd; ctx.fillRect(0,0,cv.width,cv.height);
+
+  drawClouds();
+
+  // draw tiles + buildings back-to-front
+  for(let s=0;s<=GW+GH-2;s++){
+    for(let x=0;x<GW;x++){
+      const y=s-x; if(y<0||y>=GH) continue;
+      const t=G.map[y][x];
+      const p=iso(x,y);
+      // cull
+      if(p.x<-tw||p.x>cv.width+tw||p.y<-th*4||p.y>cv.height+th*2) continue;
+
+      if(t===T.SEA){ drawDiamond({x:p.x,y:p.y},tw,th,tileTopColor(t,x,y)); continue; }
+
+      // land tile with side walls for a little thickness
+      const depth = (t<=T.COAST?2: t===T.BEACH?5:7)*z;
+      // left & right side
+      const top=tileColors[t]||tileColors[T.GRASS];
+      ctx.fillStyle=top[1];
+      ctx.beginPath();
+      ctx.moveTo(p.x-tw/2,p.y+th/2); ctx.lineTo(p.x,p.y+th);
+      ctx.lineTo(p.x,p.y+th+depth); ctx.lineTo(p.x-tw/2,p.y+th/2+depth); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=top[2];
+      ctx.beginPath();
+      ctx.moveTo(p.x+tw/2,p.y+th/2); ctx.lineTo(p.x,p.y+th);
+      ctx.lineTo(p.x,p.y+th+depth); ctx.lineTo(p.x+tw/2,p.y+th/2+depth); ctx.closePath(); ctx.fill();
+      // top
+      drawDiamond(p,tw,th,top[0]);
+      // forest tufts / rock detail
+      if(t===T.FOREST) drawTree(p.x,p.y+th/2,z);
+      if(t===T.ROCK && ((x*7+y*13)%3===0)) drawRock(p.x,p.y+th/2,z);
+
+      // hover / placement highlight
+      if(G.hoverTile && G.hoverTile.gx===x && G.hoverTile.gy===y && G.picked){
+        const info=G.picked==='bulldoze'
+          ? {ok:!!G.build[y][x] && !BUILDINGS[G.build[y][x].key].unique}
+          : canPlace(x,y,G.picked);
+        ctx.globalAlpha=0.5;
+        drawDiamond(p,tw,th, info.ok?'#7CFC9A':'#ff6b6b');
+        ctx.globalAlpha=1;
+      }
+      if(G.selected && G.selected.x===x && G.selected.y===y){
+        ctx.lineWidth=2*z; ctx.strokeStyle='#ffce4f';
+        ctx.beginPath();
+        ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+tw/2,p.y+th/2);
+        ctx.lineTo(p.x,p.y+th); ctx.lineTo(p.x-tw/2,p.y+th/2); ctx.closePath(); ctx.stroke();
+        // service radius
+        const sd=BUILDINGS[G.selected.key];
+        if(sd.service) drawServiceRange(G.selected,sd.radius);
+      }
+
+      // building on this tile
+      const b=G.build[y][x];
+      if(b) drawBuilding(b,p,z);
+    }
+  }
+
+  drawShips();
+  drawFloats();
+}
+
+function drawServiceRange(b,r){
+  const z=G.cam.zoom, tw=TILE_W*z, th=TILE_H*z;
+  ctx.save(); ctx.globalAlpha=0.12; ctx.fillStyle='#36c8e0';
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+    if(Math.abs(dx)+Math.abs(dy)>r) continue;
+    const nx=b.x+dx, ny=b.y+dy; if(!inBounds(nx,ny)) continue;
+    const p=iso(nx,ny); drawDiamond(p,tw,th,'#36c8e0');
+  }
+  ctx.restore();
+}
+
+function drawBuilding(b,p,z){
+  const d=BUILDINGS[b.key];
+  const tw=TILE_W*z, th=TILE_H*z;
+  const h=(d.h||16)*z;
+  const cx=p.x, baseY=p.y+th; // bottom center of tile diamond
+  const w=tw*0.62, dpth=th*0.62;
+  const topY=p.y+th/2 - h;
+  const pal=buildingPalette(b.key);
+
+  // shadow
+  ctx.globalAlpha=0.18; ctx.fillStyle='#000';
+  drawDiamond({x:cx+4*z,y:p.y+2*z}, tw*0.7, th*0.7, '#000'); ctx.globalAlpha=1;
+
+  // body: left face, right face, top
+  const halfW=w/2, halfD=dpth/2, midY=p.y+th/2;
+  // left
+  ctx.fillStyle=pal[1];
+  ctx.beginPath();
+  ctx.moveTo(cx-halfW, midY); ctx.lineTo(cx, midY+halfD);
+  ctx.lineTo(cx, midY+halfD-h); ctx.lineTo(cx-halfW, midY-h); ctx.closePath(); ctx.fill();
+  // right
+  ctx.fillStyle=pal[2];
+  ctx.beginPath();
+  ctx.moveTo(cx+halfW, midY); ctx.lineTo(cx, midY+halfD);
+  ctx.lineTo(cx, midY+halfD-h); ctx.lineTo(cx+halfW, midY-h); ctx.closePath(); ctx.fill();
+  // top (roof) diamond
+  drawDiamond({x:cx, y:topY}, w, dpth, pal[0]);
+
+  // emoji label floating on roof (scales with zoom; hide when tiny)
+  if(z>0.6){
+    ctx.font=`${Math.round(18*z)}px serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(d.em, cx, topY+dpth/2);
+  }
+  // low-efficiency warning
+  if(d.jobs>0 && b.eff<0.6 && z>0.5){
+    ctx.font=`${Math.round(12*z)}px serif`;
+    ctx.fillText('⚠', cx+halfW*0.7, midY-h-2*z);
+  }
+}
+
+function buildingPalette(key){
+  const m={
+    house:['#e7b67a','#c8945a','#a9763f'], manor:['#e9c58a','#cba264','#a87f48'],
+    fishery:['#9fd0e0','#7fb0c4','#5d8ca0'], farm:['#d8c46a','#b8a24e','#8f7d36'],
+    sugar:['#bfe07a','#9fc25c','#7c9a40'], cotton:['#e8efe0','#cdd6c2','#a8b29c'],
+    lumber:['#b98a55','#9a6f3f','#75522c'], distill:['#caa0d8','#a87cb8','#825a92'],
+    weaver:['#9fb6e0','#7d95c4','#5b6fa0'], dock:['#b9a07a','#977f5c','#705c3f'],
+    warehouse:['#c2c7cc','#a3a9af','#7e848a'], market:['#ffcf6e','#e0b04f','#b88c33'],
+    tavern:['#e09a6e','#c47c50','#9a5d38'], townhall:['#f0e3c0','#d3c49b','#ab9b72'],
+  };
+  return m[key]||['#cccccc','#aaaaaa','#888888'];
+}
+
+function drawTree(x,y,z){
+  ctx.fillStyle='#2c5f33';
+  ctx.beginPath(); ctx.ellipse(x,y-6*z,5*z,7*z,0,0,TAU); ctx.fill();
+  ctx.fillStyle='#3f8247';
+  ctx.beginPath(); ctx.ellipse(x-2*z,y-9*z,4*z,5*z,0,0,TAU); ctx.fill();
+}
+function drawRock(x,y,z){
+  ctx.fillStyle='#6b7177';
+  ctx.beginPath(); ctx.ellipse(x,y-4*z,5*z,4*z,0,0,TAU); ctx.fill();
+}
+
+/* clouds */
+let clouds=[];
+function initClouds(){ clouds=[]; for(let i=0;i<6;i++) clouds.push({x:Math.random()*1.4-0.2,y:Math.random()*0.5,s:0.4+Math.random()*0.5,sp:0.002+Math.random()*0.004}); }
+function drawClouds(){
+  ctx.save();
+  for(const c of clouds){
+    c.x+=c.sp*0.016; if(c.x>1.3) c.x=-0.3;
+    const x=c.x*cv.width, y=c.y*cv.height, s=c.s*60;
+    ctx.globalAlpha=0.10; ctx.fillStyle='#ffffff';
+    ctx.beginPath(); ctx.ellipse(x,y,s*1.8,s*0.7,0,0,TAU);
+    ctx.ellipse(x+s,y+s*0.2,s*1.2,s*0.6,0,0,TAU);
+    ctx.ellipse(x-s,y+s*0.1,s*1.1,s*0.55,0,0,TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ships sail in when exporting */
+function spawnExportShip(income){
+  // find a dock
+  const docks=[]; forEachBuilding(b=>{ if(BUILDINGS[b.key].exportCap) docks.push(b); });
+  if(!docks.length) return;
+  const d=docks[(Math.random()*docks.length)|0];
+  const p=iso(d.x+ (Math.random()<.5?-3:3), d.y+3);
+  G.ships.push({x:p.x,y:p.y, tx:iso(d.x,d.y).x+(Math.random()*1.4)*cv.width-cv.width*0.7, ty:p.y-200, life:0, income});
+  spawnFloat(d.x,d.y,'+'+fmt(income)+'💰','#ffce4f');
+}
+function drawShips(){
+  const z=G.cam.zoom;
+  for(let i=G.ships.length-1;i>=0;i--){
+    const s=G.ships[i]; s.life+=0.006*Math.max(1,G.speed);
+    s.x=lerp(s.x,s.tx,0.01*Math.max(1,G.speed)); s.y=lerp(s.y,s.ty,0.01*Math.max(1,G.speed));
+    if(s.life>1){ G.ships.splice(i,1); continue; }
+    ctx.save(); ctx.globalAlpha=clamp(1-s.life,0,1)*0.95;
+    ctx.translate(s.x,s.y);
+    ctx.fillStyle='#5a3d22';
+    ctx.beginPath(); ctx.moveTo(-12*z,0); ctx.quadraticCurveTo(0,8*z,12*z,0); ctx.lineTo(8*z,-2*z); ctx.lineTo(-8*z,-2*z); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#f2efe6'; ctx.beginPath(); ctx.moveTo(0,-2*z); ctx.lineTo(0,-18*z); ctx.lineTo(10*z,-6*z); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='#3a2a18'; ctx.lineWidth=1.4*z; ctx.beginPath(); ctx.moveTo(0,-2*z); ctx.lineTo(0,-18*z); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/* floating text */
+function spawnFloat(gx,gy,text,color){
+  const p=iso(gx,gy); G.floats.push({x:p.x,y:p.y, text, color, life:0});
+}
+function drawFloats(){
+  for(let i=G.floats.length-1;i>=0;i--){
+    const f=G.floats[i]; f.life+=0.012; f.y-=0.5;
+    if(f.life>1){ G.floats.splice(i,1); continue; }
+    ctx.globalAlpha=clamp(1-f.life,0,1);
+    ctx.font='bold 15px Trebuchet MS'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle=f.color; ctx.strokeStyle='rgba(0,0,0,.5)'; ctx.lineWidth=3;
+    ctx.strokeText(f.text,f.x,f.y); ctx.fillText(f.text,f.x,f.y);
+    ctx.globalAlpha=1;
+  }
+}
+
+/* ============================================================
+   UI
+   ============================================================ */
+function buildCatBar(){
+  const cats=document.getElementById('cats'); cats.innerHTML='';
+  CATS.forEach((c,i)=>{
+    const el=document.createElement('div'); el.className='cat'+(i===0?' active':'');
+    el.textContent=c.em+' '+c.name; el.dataset.cat=c.id;
+    el.onclick=()=>{ document.querySelectorAll('.cat').forEach(x=>x.classList.remove('active')); el.classList.add('active'); buildPalette(c.id); };
+    cats.appendChild(el);
+  });
+  buildPalette(CATS[0].id);
+}
+function buildPalette(cat){
+  const wrap=document.getElementById('builds'); wrap.innerHTML='';
+  // bulldoze tool first
+  const bd=document.createElement('div'); bd.className='bcard tool'+(G.picked==='bulldoze'?' sel':'');
+  bd.innerHTML='<div class="em">⛏️</div><div class="nm">Bulldoze</div>';
+  bd.onclick=()=>pick('bulldoze');
+  wrap.appendChild(bd);
+  for(const key in BUILDINGS){
+    const d=BUILDINGS[key]; if(d.cat!==cat) continue;
+    if(d.unique && countBuilding(key)>0 && key==='townhall') continue;
+    const locked = d.needPop && G.pop<d.needPop;
+    const cant = G.gold<d.g || G.wood<d.w;
+    const el=document.createElement('div');
+    el.className='bcard'+(G.picked===key?' sel':'')+(locked?' locked':'')+(cant&&!locked?' cantafford':'');
+    el.innerHTML=`<div class="em">${d.em}</div><div class="nm">${d.name}</div>
+      <div class="cost">${d.g?`<span><b>${d.g}</b>💰</span>`:''}${d.w?`<span><i>${d.w}</i>🪵</span>`:''}${locked?`<span>🔒${d.needPop}👥</span>`:''}</div>`;
+    el.title=d.desc;
+    el.onclick=()=>{ if(locked){ toast('Need '+d.needPop+' people first','bad'); return;} pick(key); };
+    wrap.appendChild(el);
+  }
+}
+function pick(key){
+  G.picked = (G.picked===key)?null:key;
+  G.selected=null; updateInfo();
+  document.querySelectorAll('.bcard').forEach(c=>c.classList.remove('sel'));
+  buildPalette(document.querySelector('.cat.active').dataset.cat);
+  gameEl.classList.toggle('placing', !!G.picked);
+  const hint=document.getElementById('hint');
+  if(G.picked==='bulldoze') hint.textContent='Click a building to demolish (50% refund)';
+  else if(G.picked) hint.textContent='Click a highlighted tile to build '+BUILDINGS[G.picked].name;
+  else hint.textContent='Drag to pan · Scroll to zoom · Pick a building below';
+}
+
+function updateInfo(){
+  const card=document.getElementById('infoCard');
+  if(!G.selected){ card.style.display='none'; return; }
+  const b=G.selected, d=BUILDINGS[b.key];
+  card.style.display='block';
+  let rows='';
+  if(d.jobs) rows+=`<div class="row"><span class="k">Workers</span><span>${Math.round(b.eff*d.jobs)}/${d.jobs}</span></div>`;
+  const eff=Math.round(b.eff*100);
+  if(d.jobs) rows+=`<div class="row"><span class="k">Efficiency</span><span class="${eff>=70?'pos':eff>=40?'':'neg'}">${eff}%</span></div>`;
+  if(d.prod) for(const r in d.prod) rows+=`<div class="row"><span class="k">+ ${r}</span><span class="pos">${(d.prod[r]*b.eff).toFixed(1)}/mo</span></div>`;
+  if(d.cons) for(const r in d.cons) rows+=`<div class="row"><span class="k">− ${r}</span><span class="neg">${(d.cons[r]*b.eff).toFixed(1)}/mo</span></div>`;
+  if(d.cap) rows+=`<div class="row"><span class="k">Houses</span><span>${d.cap} people</span></div>`;
+  if(d.store) rows+=`<div class="row"><span class="k">Storage</span><span>+${d.store}</span></div>`;
+  if(d.exportCap) rows+=`<div class="row"><span class="k">Export</span><span>${d.exportCap}/mo</span></div>`;
+  if(d.service) rows+=`<div class="row"><span class="k">Happiness</span><span class="pos">+${d.joy} (r${d.radius})</span></div>`;
+  if(d.up) rows+=`<div class="row"><span class="k">Upkeep</span><span class="neg">−${d.up}/mo</span></div>`;
+  card.innerHTML=`<h3><span class="em" style="font-size:22px">${d.em}</span> ${d.name}</h3>
+    <div style="color:var(--muted);font-size:11.5px;margin-bottom:6px">${d.desc}</div>${rows}
+    ${d.unique?'':'<button id="demolishBtn">⛏ Demolish (+'+Math.floor(d.g*0.5)+'💰)</button>'}`;
+  const db=document.getElementById('demolishBtn');
+  if(db) db.onclick=()=>{ removeBuilding(b.x,b.y); };
+}
+
+function updateHUD(){
+  document.getElementById('rGold').textContent=fmt(G.gold);
+  document.getElementById('rPop').textContent=Math.floor(G.pop);
+  document.getElementById('rFood').textContent=fmt(G.food);
+  document.getElementById('rWood').textContent=fmt(G.wood);
+  document.getElementById('rRum').textContent=fmt(G.rum);
+  document.getElementById('rCloth').textContent=fmt(G.cloth);
+  document.getElementById('rHappy').textContent=Math.round(G.happy)+'%';
+  document.getElementById('rJobs').textContent=G.last.jobs+'/'+G.last.workers;
+  const gr=document.getElementById('rGoldRate');
+  const net=G.last.goldRate;
+  gr.textContent=(net>=0?'+':'')+fmt(net); gr.className='rate '+(net>=0?'pos':'neg');
+  const fr=document.getElementById('rFoodRate');
+  const fn=G.last.foodRate;
+  fr.textContent=(fn>=0?'+':'')+fn.toFixed(0); fr.className='rate '+(fn>=0?'pos':'neg');
+  document.getElementById('taxInc').textContent='+'+fmt(G.last.taxInc)+'/mo';
+  // date
+  const yr=1+Math.floor(G.month/12), mo=G.month%12;
+  const seasons=['Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter','Winter','Winter'];
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  document.getElementById('rDate').textContent=months[mo]+' · Year '+yr;
+  document.getElementById('rSeason').textContent=seasons[mo];
+  // goals
+  const goals=document.getElementById('goals');
+  const g=[
+    {k:'👥 People', v:G.pop, t:GOAL.pop, c:'#5fe08a'},
+    {k:'💰 Treasury', v:G.gold, t:GOAL.gold, c:'#ffce4f'},
+    {k:'😊 Happiness', v:G.happy, t:GOAL.happy, c:'#36c8e0'},
+  ];
+  goals.innerHTML=g.map(o=>{
+    const pct=clamp(o.v/o.t*100,0,100);
+    const done=o.v>=o.t;
+    return `<div class="goal"><div class="top"><span>${o.k}${done?' ✓':''}</span><span>${fmt(o.v)} / ${fmt(o.t)}</span></div>
+      <div class="bar"><i style="width:${pct}%;background:${o.c}"></i></div></div>`;
+  }).join('');
+  const sol=document.getElementById('solvency');
+  if(G.gold<0){ sol.textContent='⚠ DEBT '+(6-G.deficitMonths)+'mo'; sol.className='neg'; }
+  else { sol.textContent='Solvent'; sol.className='pos'; }
+}
+
+/* toasts */
+let toastTimer={};
+function toast(msg,type='info'){
+  const wrap=document.getElementById('toasts');
+  // de-dup recent identical
+  if(wrap.lastChild && wrap.lastChild.textContent===msg) return;
+  const el=document.createElement('div'); el.className='toast '+type; el.textContent=msg;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.style.transition='opacity .4s'; el.style.opacity='0'; setTimeout(()=>el.remove(),400); }, 2600);
+  while(wrap.children.length>4) wrap.removeChild(wrap.firstChild);
+}
+
+/* ============================================================
+   INPUT
+   ============================================================ */
+let drag={on:false,moved:false,sx:0,sy:0,cx:0,cy:0};
+function onDown(sx,sy){
+  drag.on=true; drag.moved=false; drag.sx=sx; drag.sy=sy; drag.cx=G.cam.x; drag.cy=G.cam.y;
+}
+function onMove(sx,sy){
+  G.hoverTile=screenToGrid(sx,sy);
+  if(drag.on){
+    const dx=sx-drag.sx, dy=sy-drag.sy;
+    if(Math.abs(dx)+Math.abs(dy)>4) drag.moved=true;
+    if(!G.picked){ // pan only when not placing (placing pans only after move threshold? allow pan always with drag)
+      G.cam.x=drag.cx+dx; G.cam.y=drag.cy+dy; gameEl.classList.add('panning');
+    } else if(drag.moved){
+      G.cam.x=drag.cx+dx; G.cam.y=drag.cy+dy; gameEl.classList.add('panning');
+    }
+  }
+}
+function onUp(sx,sy){
+  gameEl.classList.remove('panning');
+  if(!drag.on){ return; }
+  drag.on=false;
+  if(drag.moved) return; // was a pan
+  const {gx,gy}=screenToGrid(sx,sy);
+  if(!inBounds(gx,gy)) return;
+  if(G.picked==='bulldoze'){
+    if(G.build[gy][gx]) removeBuilding(gx,gy);
+    return;
+  }
+  if(G.picked){
+    const info=canPlace(gx,gy,G.picked);
+    if(info.ok){
+      const d=BUILDINGS[G.picked];
+      placeBuilding(gx,gy,G.picked);
+      spawnFloat(gx,gy,'-'+d.g+'💰', '#ffd9d9');
+      buildPalette(document.querySelector('.cat.active').dataset.cat);
+      // keep tool selected for rapid building
+    } else toast(info.why,'bad');
+    return;
+  }
+  // selection
+  const b=G.build[gy][gx];
+  G.selected=b||null; updateInfo();
+}
+
+function zoomAt(sx,sy,factor){
+  const z0=G.cam.zoom;
+  const z1=clamp(z0*factor,0.45,2.2);
+  if(z1===z0) return;
+  // The grid-space pixel under the cursor is zoom-independent; keep the screen
+  // point fixed:  screen = cam + worldPix*zoom  ⇒  worldPix = (screen-cam)/zoom
+  const wx=(sx-G.cam.x)/z0, wy=(sy-G.cam.y)/z0;
+  G.cam.zoom=z1;
+  G.cam.x=sx-wx*z1;
+  G.cam.y=sy-wy*z1;
+}
+
+/* mouse */
+cv.addEventListener('mousedown',e=>onDown(e.clientX,e.clientY));
+window.addEventListener('mousemove',e=>onMove(e.clientX,e.clientY));
+window.addEventListener('mouseup',e=>onUp(e.clientX,e.clientY));
+cv.addEventListener('wheel',e=>{ e.preventDefault(); zoomAt(e.clientX,e.clientY, e.deltaY<0?1.12:0.89); },{passive:false});
+
+/* touch */
+let pinch=null;
+cv.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){ onDown(e.touches[0].clientX,e.touches[0].clientY); }
+  else if(e.touches.length===2){ pinch=touchDist(e); }
+},{passive:false});
+cv.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(e.touches.length===1){ onMove(e.touches[0].clientX,e.touches[0].clientY); }
+  else if(e.touches.length===2 && pinch){
+    const d=touchDist(e); const mid=touchMid(e);
+    zoomAt(mid.x,mid.y, d/pinch); pinch=d;
+  }
+},{passive:false});
+cv.addEventListener('touchend',e=>{
+  if(e.touches.length===0){ const t=e.changedTouches[0]; onUp(t.clientX,t.clientY); pinch=null; }
+},{passive:false});
+function touchDist(e){ const a=e.touches[0],b=e.touches[1]; return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); }
+function touchMid(e){ const a=e.touches[0],b=e.touches[1]; return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}; }
+
+/* keyboard */
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ pick(null); G.selected=null; updateInfo(); }
+  if(e.key===' '){ e.preventDefault(); setSpeed(G.speed===0?1:0); }
+  if(e.key==='1') setSpeed(1); if(e.key==='2') setSpeed(2); if(e.key==='3') setSpeed(4);
+});
+
+/* speed + tax controls */
+function setSpeed(s){
+  G.speed=s;
+  document.querySelectorAll('.sp').forEach(el=>el.classList.toggle('active', +el.dataset.sp===s));
+}
+document.querySelectorAll('.sp').forEach(el=> el.onclick=()=>setSpeed(+el.dataset.sp));
+document.getElementById('tax').oninput=e=>{
+  G.taxRate=(+e.target.value)/100;
+  document.getElementById('taxval').textContent=e.target.value+'%';
+};
+
+/* help */
+document.getElementById('helpBtn').onclick=()=>{ document.getElementById('overlay').classList.remove('hidden'); show('helpModal'); };
+document.getElementById('closeHelp').onclick=()=>{ document.getElementById('overlay').classList.add('hidden'); };
+
+/* ============================================================
+   GAME FLOW
+   ============================================================ */
+function show(id){
+  ['startModal','endModal','helpModal'].forEach(m=>document.getElementById(m).classList.toggle('hidden', m!==id));
+}
+function startGame(){
+  document.getElementById('overlay').classList.add('hidden');
+  G.started=true; setSpeed(1);
+  toast('Welcome, Governor! Build cottages & food first 🏠','info');
+}
+function endGame(win,msg){
+  G.over=true; G.win=win; G.speed=0;
+  document.getElementById('overlay').classList.remove('hidden'); show('endModal');
+  const t=document.getElementById('endTitle');
+  t.textContent= win?'🏆 Victory!':'💀 The Colony Fell';
+  t.className= win?'win':'';
+  document.getElementById('endSub').textContent=msg;
+  const yrs=(G.month/12).toFixed(1);
+  document.getElementById('endStats').innerHTML=`
+    <div class="goalpill"><b>${Math.floor(G.pop)}</b>People</div>
+    <div class="goalpill"><b>${fmt(G.gold)}</b>Gold</div>
+    <div class="goalpill"><b>${Math.round(G.happy)}%</b>Happy</div>
+    <div class="goalpill"><b>${yrs}</b>Years</div>`;
+}
+document.getElementById('startBtn').onclick=startGame;
+document.getElementById('restartBtn').onclick=()=>{ newGame(); buildCatBar(); initClouds(); startGame(); };
+
+/* set goal text in start modal */
+document.getElementById('gp1').textContent=GOAL.pop;
+document.getElementById('gp2').textContent=fmt(GOAL.gold);
+document.getElementById('gp3').textContent=GOAL.happy+'%';
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+function resize(){
+  cv.width=window.innerWidth; cv.height=window.innerHeight;
+}
+window.addEventListener('resize',resize);
+
+let acc=0, lastT=performance.now();
+const MONTH_MS=1500; // real ms per game month at 1x
+function loop(now){
+  const dt=Math.min(100, now-lastT); lastT=now;
+  G.time+=dt/1000;
+  if(G.started && !G.over && G.speed>0){
+    acc+=dt*G.speed;
+    while(acc>=MONTH_MS){ acc-=MONTH_MS; simMonth(); }
+  } else acc=0;
+  render();
+  updateHUD();
+  requestAnimationFrame(loop);
+}
+
+/* boot */
+resize();
+newGame();
+buildCatBar();
+initClouds();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
