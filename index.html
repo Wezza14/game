@@ -39,6 +39,15 @@
   #rankbox{text-align:right;padding:4px 12px;margin-right:4px;border-right:1px solid var(--line)}
   #rankbox .v{font-weight:bold;font-size:15px;color:var(--gold)}
   #rankbox .l{font-size:9.5px;color:var(--muted);letter-spacing:.3px}
+  /* archipelago panel */
+  .isl{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:8px;margin:3px 0;background:rgba(255,255,255,.04);cursor:pointer;font-size:12px}
+  .isl:hover{background:rgba(255,255,255,.09)}
+  .isl .em{font-size:17px}
+  .isl .nm{flex:1}
+  .isl .st{font-size:10px;padding:2px 6px;border-radius:6px;font-weight:bold}
+  .st.set{background:#1d5a35;color:#9fe9bb} .st.dis{background:#5a4a1d;color:#ffe39c} .st.unk{background:#3a3340;color:#b6a9c4}
+  #exploreBtn{margin-top:7px;width:100%;padding:8px;border-radius:8px;background:linear-gradient(180deg,#2f7fd6,#1f5fa8);color:#eaf6ff;border:1px solid #5aa0e6;cursor:pointer;font-weight:bold;font-size:12px}
+  #exploreBtn:hover{filter:brightness(1.08)} #exploreBtn:disabled{opacity:.5;cursor:default;filter:none}
   /* needs panel */
   .need{margin:6px 0}
   .need .top{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:2px}
@@ -174,6 +183,11 @@
     <div id="goals"></div>
     <div class="row" style="margin-top:4px"><span class="k">Treasury health</span><span id="solvency">OK</span></div>
   </div>
+  <div class="card" id="archCard">
+    <h3>🧭 Archipelago</h3>
+    <div id="islandList"></div>
+    <button id="exploreBtn">🧭 Send Expedition</button>
+  </div>
   <div class="card" id="needsCard">
     <h3>📋 Citizen Needs</h3>
     <div id="needs"></div>
@@ -196,18 +210,19 @@
 <div id="overlay">
   <div class="modal" id="startModal">
     <h1>⚓ Isle of Fortune</h1>
-    <div class="sub">Build a thriving island trading port</div>
-    <p>You're the new governor of a small island. Grow it from a humble <b>Outpost</b> all the way to a bustling <b>Metropolis</b> — each rank unlocks new buildings. Farm the land, distill <b>rum</b>, weave <b>cloth</b>, roast <b>coffee</b>, and ship the surplus off the docks for <b>gold</b>.</p>
+    <div class="sub">Build a trading empire across an archipelago</div>
+    <p>You're the new governor of a home island in an uncharted archipelago. Grow it from a humble <b>Outpost</b> to a bustling <b>Metropolis</b>, then <b>explore the seas</b> to discover and settle new islands — each with its own riches.</p>
     <div class="goalbox">
-      <div class="goalpill"><b id="gp1">420</b>People</div>
+      <div class="goalpill"><b id="gp1">450</b>People</div>
       <div class="goalpill"><b id="gp2">22k</b>Treasury</div>
       <div class="goalpill"><b id="gp3">62%</b>Happiness</div>
+      <div class="goalpill"><b id="gp4">4</b>Islands</div>
     </div>
     <ul>
-      <li><b>🏆 Ranks:</b> Outpost → Village → Town → City → Metropolis. Each unlocks new buildings.</li>
-      <li><b>📋 Citizens have needs:</b> as your town grows they demand <b>goods</b> (rum/cloth) and <b>luxuries</b> (coffee) — and they consume them <i>before</i> you can export. Keep producing more!</li>
-      <li><b>⚒️ Guild Halls</b> boost nearby industry · <b>🛳️ Shipyards</b> supercharge trade · <b>⛪🏫 Chapels &amp; Schools</b> raise happiness.</li>
-      <li>Watch for <b>random events</b> — trade booms, pirate raids, festivals and storms.</li>
+      <li><b>🏆 Ranks:</b> Outpost → Village → Town → City → Metropolis — each unlocks new buildings.</li>
+      <li><b>📋 Citizens have needs:</b> as your town grows they demand <b>goods</b> (rum/cloth) and <b>luxuries</b> (coffee), consumed <i>before</i> you can export. Keep producing!</li>
+      <li><b>🧭 Explore &amp; expand:</b> fund expeditions to chart new islands, then build a <b>Colony Hub</b> on their coast to settle them.</li>
+      <li><b>🌶️⛏️🦪 Each island has unique riches</b> — spices, iron and pearls sell for a fortune. Watch for random events too!</li>
     </ul>
     <button class="btn" id="startBtn">Set Sail ⛵</button>
   </div>
@@ -222,13 +237,14 @@
   <div class="modal hidden" id="helpModal">
     <h1 style="font-size:26px">📖 How to Play</h1>
     <p style="margin-top:4px">Grow income by building the full chain: <b>Plantation → Workshop → Dock</b> (sugar→rum, cotton→cloth, beans→coffee). Citizens consume goods/luxuries first; you export the <b>surplus</b>. Check the <b>📋 Citizen Needs</b> panel — if a bar is red, build more of that chain.</p>
+    <p style="margin-top:0"><b>🧭 Expand your empire:</b> use the <b>Archipelago</b> panel to send expeditions (costs gold) and chart new islands, then build a <b>🏯 Colony Hub</b> on a discovered island's coast to settle it. Each island has unique riches — 🌶️ spices, ⛏️ iron, 🦪 pearls — that sell for a fortune. Click an island in the panel to fly there.</p>
     <div class="help-grid">
       <div>🖱️ <b>Drag</b> empty land to pan</div>
-      <div>🔍 <b>Scroll / pinch</b> to zoom</div>
+      <div>🔍 <b>Scroll / pinch</b> to zoom out</div>
       <div>🏗️ <b>Click</b> a building, then a tile</div>
       <div>⛏️ <b>Bulldoze</b> removes (50% refund)</div>
-      <div>🎣 Fishing/Docks need <b>coast</b></div>
-      <div>⚒️ <b>Guild Halls</b> boost nearby industry</div>
+      <div>🧭 <b>Expedition</b> reveals new islands</div>
+      <div>🏯 <b>Colony Hub</b> settles an island</div>
       <div>📋 Red need = build that chain</div>
       <div>🏆 More people = higher rank = unlocks</div>
     </div>
@@ -307,7 +323,7 @@ const BUILDINGS={
   coffee:  {cat:'crop', name:'Coffee Estate', em:'☕', g:135, w:24, up:2, jobs:5, land:[T.GRASS],
             prod:{beans:7}, rank:2, desc:'Grows 7 coffee beans/mo (luxury raw material).', h:12},
   lumber:  {cat:'crop', name:'Lumber Camp', em:'🪓', g:50, w:0, up:1, jobs:3, near:T.FOREST,
-            prod:{wood:8}, rank:0, desc:'Cuts 8 wood/mo. Build next to forest.', h:16},
+            prod:{wood:11}, rank:0, desc:'Cuts 11 wood/mo. Build next to forest.', h:16},
   /* industry */
   distill: {cat:'work', name:'Rum Distillery', em:'🏭', g:160, w:40, up:3, jobs:6,
             cons:{sugar:7}, prod:{rum:6}, rank:0, desc:'Turns sugar into 6 rum/mo. A staple good.', h:26},
@@ -337,6 +353,15 @@ const BUILDINGS={
             desc:'Educated citizens are far happier (range 6).', h:22},
   townhall:{cat:'service', name:'Town Hall', em:'🏛️', g:0, w:0, up:0, jobs:0, unique:true, rank:0,
             desc:'Seat of government. Collects taxes.', h:30},
+  /* expansion — claim & exploit other islands */
+  colony:  {cat:'expand', name:'Colony Hub', em:'🏯', g:400, w:55, up:3, jobs:2, coast:true, settler:true, store:150, cap:8, rank:0,
+            desc:'Claim a discovered island. Build one on its coast to settle it, then develop the land.', h:30},
+  spicefarm:{cat:'expand', name:'Spice Garden', em:'🌶️', g:140, w:24, up:2, jobs:5, land:[T.GRASS], island:'spice',
+            prod:{spice:6}, rank:0, desc:'Only on the Spice Isle. Grows 6 spices/mo — a rich export.', h:14},
+  mine:    {cat:'expand', name:'Iron Mine', em:'⛏️', g:160, w:30, up:2, jobs:5, mountain:true, island:'iron',
+            prod:{iron:6}, rank:0, desc:'Only on the Iron Isle. Digs 6 iron/mo from the mountains.', h:18},
+  pearlbed:{cat:'expand', name:'Pearl Bed', em:'🦪', g:150, w:20, up:2, jobs:4, coast:true, island:'pearl',
+            prod:{pearl:5}, rank:0, desc:'Only on the Pearl Atoll. Harvests 5 pearls/mo — a prized luxury.', h:12},
 };
 const CATS=[
   {id:'home', name:'Housing', em:'🏠'},
@@ -345,6 +370,7 @@ const CATS=[
   {id:'work', name:'Industry', em:'🏭'},
   {id:'trade', name:'Trade', em:'⚓'},
   {id:'service', name:'Civic', em:'🏛️'},
+  {id:'expand', name:'Expansion', em:'🧭'},
 ];
 
 /* per-capita monthly demand by rank (drives needs / happiness / growth) */
@@ -353,7 +379,7 @@ const LUX_PER_CAP   =[0, 0,     0,     0.026, 0.038];   // coffee
 
 
 /* ============================================================ */
-const GW=26, GH=26;            // grid size
+const GW=46, GH=46;            // world grid (an archipelago of islands)
 let TILE_W=64, TILE_H=32;      // base iso tile size
 const cv=document.getElementById('cv');
 const ctx=cv.getContext('2d');
@@ -362,11 +388,12 @@ const gameEl=document.getElementById('game');
 let G;  // game state
 function newGame(){
   G={
-    map:[], build:[],            // tile type grid, building grid
+    map:[], build:[], iid:[],    // tile type grid, building grid, island-id grid
     gold:1300, wood:160, food:60, sugar:0, cotton:0, rum:0, cloth:0, beans:0, coffee:0,
+    spice:0, iron:0, pearl:0,
     pop:8, happy:60, taxRate:0.12,
     month:0, speed:1, deficitMonths:0, rank:0,
-    rumPrice:16, clothPrice:19, coffeePrice:26,
+    rumPrice:16, clothPrice:19, coffeePrice:26, spicePrice:30, ironPrice:22, pearlPrice:38,
     selected:null, hoverTile:null, picked:null,   // picked = building key or 'bulldoze'
     cam:{x:0,y:0,zoom:1}, ships:[], floats:[], particles:[],
     over:false, win:false, started:false,
@@ -374,47 +401,68 @@ function newGame(){
            goodsSat:1, luxSat:1, goodsDem:0, luxDem:0, foodDem:0 },
     storageCap:300, time:0,
     nextEvent:20, priceMult:1, priceUntil:0, foodMult:1, foodUntil:0, eventLog:[],
+    islands:[], exploreCost:500,
   };
-  generateIsland();
+  generateWorld();
 }
 
-/* ---------- Island generation ---------- */
-function generateIsland(){
+/* ---------- Archipelago generation (home island + others) ---------- */
+function generateWorld(){
   const seed=(Math.random()*1e9)|0;
   const noise=makeNoise(seed);
   const noise2=makeNoise(seed^0x9e3779b9);
-  G.map=[]; G.build=[];
-  const cx=(GW-1)/2, cy=(GH-1)/2, R=Math.min(GW,GH)*0.46;
+  // island centers across the world. Home is first & central.
+  const defs=[
+    {name:'Home Island', em:'🏝️', type:null,    cx:23, cy:25, R:9.0},
+    {name:'Spice Isle',  em:'🌶️', type:'spice', cx:10, cy:11, R:7.0},
+    {name:'Iron Isle',   em:'⛏️', type:'iron',  cx:35, cy:12, R:7.2},
+    {name:'Pearl Atoll', em:'🦪', type:'pearl', cx:35, cy:36, R:6.2},
+  ];
+  G.islands = defs.map((d,i)=>({id:i, name:d.name, em:d.em, type:d.type, cx:d.cx, cy:d.cy, R:d.R,
+                                discovered:i===0, settled:i===0}));
+  G.map=[]; G.build=[]; G.iid=[];
   for(let y=0;y<GH;y++){
-    const mr=[], br=[];
+    const mr=[], br=[], ir=[];
     for(let x=0;x<GW;x++){
-      const dx=(x-cx)/R, dy=(y-cy)/R;
-      const d=Math.sqrt(dx*dx+dy*dy);
-      const n=noise(x*0.18,y*0.18)*0.34 + noise(x*0.4,y*0.4)*0.12;
-      const e=1 - d + n;          // elevation-ish
-      let t;
-      if(e<0.16) t=T.SEA;
-      else if(e<0.30) t=T.COAST;
-      else if(e<0.40) t=T.BEACH;
-      else {
-        const f=noise2(x*0.3+10,y*0.3+10);
-        if(e>0.92 && f>0.25) t=T.ROCK;
-        else if(f>0.30) t=T.FOREST;
-        else t=T.GRASS;
+      // pick the island whose landmass this tile belongs to (highest elevation)
+      let bestE=-9, bestI=-1;
+      for(const isl of G.islands){
+        const dx=(x-isl.cx)/isl.R, dy=(y-isl.cy)/isl.R;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        const n=noise(x*0.18+isl.id*40, y*0.18+isl.id*40)*0.34 + noise(x*0.4,y*0.4)*0.12;
+        const e=1 - d + n;
+        if(e>bestE){ bestE=e; bestI=isl.id; }
       }
-      mr.push(t); br.push(null);
+      const isl=G.islands[bestI];
+      let t, iid=-1;
+      if(bestE<0.16) t=T.SEA;
+      else {
+        iid=bestI;
+        if(bestE<0.30) t=T.COAST;
+        else if(bestE<0.40) t=T.BEACH;
+        else {
+          const f=noise2(x*0.3+10,y*0.3+10);
+          // bias terrain by island flavour
+          if(isl.type==='iron'){ if(bestE>0.62 || f>0.45) t=T.ROCK; else if(f>0.1) t=T.FOREST; else t=T.GRASS; }
+          else if(isl.type==='spice'){ t = f>0.62? T.FOREST : T.GRASS; }
+          else if(isl.type==='pearl'){ t = bestE>0.85? T.GRASS : T.BEACH; }
+          else { if(bestE>0.92 && f>0.25) t=T.ROCK; else if(f>0.30) t=T.FOREST; else t=T.GRASS; }
+        }
+      }
+      mr.push(t); br.push(null); ir.push(t===T.SEA?-1:iid);
     }
-    G.map.push(mr); G.build.push(br);
+    G.map.push(mr); G.build.push(br); G.iid.push(ir);
   }
-  // ensure a solid center for the town hall
-  const hx=Math.round(cx), hy=Math.round(cy);
+  // ensure a solid centre on the home island for the town hall
+  const home=G.islands[0], hx=Math.round(home.cx), hy=Math.round(home.cy);
   for(let y=hy-1;y<=hy+1;y++) for(let x=hx-1;x<=hx+1;x++){
-    if(G.map[y]&&G.map[y][x]!==undefined && G.map[y][x]<T.BEACH) G.map[y][x]=T.GRASS;
+    if(G.map[y]&&G.map[y][x]!==undefined){ if(G.map[y][x]<T.BEACH){G.map[y][x]=T.GRASS;} G.iid[y][x]=0; }
   }
   placeBuilding(hx,hy,'townhall',true);
-  // center camera on town hall
   centerOn(hx,hy);
 }
+function islandAt(x,y){ const id=G.iid[y]&&G.iid[y][x]; return (id===undefined||id<0)?null:G.islands[id]; }
+function isMountain(t){ return t===T.ROCK; }
 
 function centerOn(gx,gy){
   const sx=(gx-gy)*(TILE_W/2);
@@ -462,7 +510,18 @@ function canPlace(x,y,key){
   const t=G.map[y][x];
   if(G.build[y][x]) return {ok:false,why:'Occupied'};
   if(!isLand(t)) return {ok:false,why:'Must build on land'};
+  const isl=islandAt(x,y);
+  if(!isl) return {ok:false,why:'Must build on land'};
+  if(!isl.discovered) return {ok:false,why:'Unexplored — send an expedition'};
+  if(def.settler){            // Colony Hub: claims a discovered, unsettled island
+    if(isl.settled) return {ok:false,why:'Island already settled'};
+    if(!adjToWater(x,y)) return {ok:false,why:'Must touch the coast'};
+  } else {
+    if(!isl.settled) return {ok:false,why:'Build a Colony Hub here first'};
+  }
   if(def.land && !def.land.includes(t)) return {ok:false,why:'Needs grassland'};
+  if(def.mountain && !isMountain(t)) return {ok:false,why:'Must be on a mountain'};
+  if(def.island && isl.type!==def.island) return {ok:false,why:'Only on the '+islandTypeName(def.island)};
   if(def.coast && !adjToWater(x,y)) return {ok:false,why:'Must touch the coast'};
   if(def.near!==undefined && !adjToTile(x,y,def.near)) return {ok:false,why:'Must be near forest'};
   if(def.unique && countBuilding(key)>0) return {ok:false,why:'Only one allowed'};
@@ -471,10 +530,19 @@ function canPlace(x,y,key){
   if(G.wood<def.w) return {ok:false,why:'Not enough wood'};
   return {ok:true};
 }
+function islandTypeName(t){ return t==='spice'?'Spice Isle': t==='iron'?'Iron Isle': t==='pearl'?'Pearl Atoll':'right island'; }
 function placeBuilding(x,y,key,free){
   const def=BUILDINGS[key];
   if(!free){ G.gold-=def.g; G.wood-=def.w; }
   G.build[y][x]={key, x, y, eff:1, born:G.month};
+  if(def.settler){            // settle the island this hub sits on
+    const isl=islandAt(x,y);
+    if(isl && !isl.settled){ isl.settled=true;
+      G.pop+=12;              // founding settlers sail over
+      toast('🏯 Settled the '+isl.name+'! Founding settlers arrive (+12)','event');
+      if(typeof updateGoalUI==='function') updateGoalUI();
+    }
+  }
   recalcStorage();
 }
 function removeBuilding(x,y){
@@ -594,6 +662,10 @@ function simMonth(){
       G[priceKey]=clamp(G[priceKey]-q*0.04+0.5, lo, hi);
     }
   };
+  // high-value island goods sell first (they're the payoff for expanding)
+  sell('pearl','pearlPrice',14,60);
+  sell('spice','spicePrice',12,48);
+  sell('iron','ironPrice',10,36);
   sell('rum','rumPrice',8,30);
   sell('cloth','clothPrice',8,34);
   sell('coffee','coffeePrice',10,42);
@@ -601,6 +673,9 @@ function simMonth(){
   G.rumPrice=clamp(G.rumPrice+0.4+(Math.random()-0.5)*0.8, 8, 30);
   G.clothPrice=clamp(G.clothPrice+0.4+(Math.random()-0.5)*0.9, 8, 34);
   G.coffeePrice=clamp(G.coffeePrice+0.5+(Math.random()-0.5)*1.1, 10, 42);
+  G.spicePrice=clamp(G.spicePrice+0.6+(Math.random()-0.5)*1.4, 12, 48);
+  G.ironPrice=clamp(G.ironPrice+0.5+(Math.random()-0.5)*1.2, 10, 36);
+  G.pearlPrice=clamp(G.pearlPrice+0.7+(Math.random()-0.5)*1.6, 14, 60);
   G.last.exported=exported;
   if(exported>0) spawnExportShip(income);
 
@@ -683,9 +758,36 @@ function simMonth(){
   if(G.pop<=0 && G.month>3){ endGame(false,'Everyone abandoned the island.'); return; }
 
   // --- win ---
-  if(G.pop>=GOAL.pop && G.gold>=GOAL.gold && G.happy>=GOAL.happy){
-    endGame(true,'You built a flourishing trade empire — the Isle of Fortune!'); return;
+  if(G.pop>=GOAL.pop && G.gold>=GOAL.gold && G.happy>=GOAL.happy && islandsSettled()>=GOAL.islands){
+    endGame(true,'You forged a great island empire — the Isle of Fortune!'); return;
   }
+}
+
+function islandsSettled(){ return G.islands.filter(i=>i.settled).length; }
+function islandsDiscovered(){ return G.islands.filter(i=>i.discovered).length; }
+
+/* Send an expedition: discover the nearest unknown island. Costs gold (rising). */
+function exploreNext(){
+  const undiscovered=G.islands.filter(i=>!i.discovered);
+  if(!undiscovered.length){ toast('🧭 The whole archipelago is charted!','info'); return; }
+  if(G.gold<G.exploreCost){ toast('Need '+fmt(G.exploreCost)+' gold to fund an expedition','bad'); return; }
+  // nearest undiscovered island to the home island
+  const home=G.islands[0];
+  undiscovered.sort((a,b)=>Math.hypot(a.cx-home.cx,a.cy-home.cy)-Math.hypot(b.cx-home.cx,b.cy-home.cy));
+  const isl=undiscovered[0];
+  G.gold-=G.exploreCost; G.exploreCost=Math.round(G.exploreCost*1.6);
+  isl.discovered=true;
+  // sail an expedition ship toward it
+  const from=iso(home.cx,home.cy), to=iso(isl.cx,isl.cy);
+  G.ships.push({x:from.x,y:from.y, tx:to.x, ty:to.y-40, life:0, income:0, explore:true});
+  spawnFloat(isl.cx,isl.cy,'⚓ '+isl.name,'#8fe0ff');
+  toast('🧭 Discovered the '+isl.name+' '+isl.em+'! Build a Colony Hub on its coast to settle it.','event');
+  centerPanTo(isl.cx,isl.cy);
+  if(typeof updateGoalUI==='function') updateGoalUI();
+  if(typeof refreshPalette==='function') refreshPalette();
+}
+function centerPanTo(gx,gy){    // smoothly retarget camera (set instantly; render lerps not needed)
+  centerOn(gx,gy);
 }
 
 function updateRank(){
@@ -749,7 +851,7 @@ function event(title,body){
   toast(title+' — '+body,'event');
 }
 
-const GOAL={pop:420, gold:20000, happy:62};
+const GOAL={pop:450, gold:22000, happy:62, islands:4};
 
 /* ============================================================
    RENDERING
@@ -802,6 +904,21 @@ function render(){
       if(p.x<-tw||p.x>cv.width+tw||p.y<-th*4||p.y>cv.height+th*2) continue;
 
       if(t===T.SEA){ drawDiamond({x:p.x,y:p.y},tw,th,tileTopColor(t,x,y)); continue; }
+
+      // shrouded, unexplored land — render as a misty grey silhouette
+      const _isl=islandAt(x,y);
+      if(_isl && !_isl.discovered){
+        const fd=6*z, fg=['#43525c','#33404899','#26313799'];
+        ctx.fillStyle='#2d383f';
+        ctx.beginPath(); ctx.moveTo(p.x-tw/2,p.y+th/2); ctx.lineTo(p.x,p.y+th);
+        ctx.lineTo(p.x,p.y+th+fd); ctx.lineTo(p.x-tw/2,p.y+th/2+fd); ctx.closePath(); ctx.fill();
+        ctx.fillStyle='#202a30';
+        ctx.beginPath(); ctx.moveTo(p.x+tw/2,p.y+th/2); ctx.lineTo(p.x,p.y+th);
+        ctx.lineTo(p.x,p.y+th+fd); ctx.lineTo(p.x+tw/2,p.y+th/2+fd); ctx.closePath(); ctx.fill();
+        drawDiamond(p,tw,th,fg[0]);
+        ctx.globalAlpha=0.32+0.06*Math.sin(G.time*0.8+x*0.5+y*0.5); drawDiamond(p,tw,th,'#0f2230'); ctx.globalAlpha=1;
+        continue;
+      }
 
       // land tile with side walls for a little thickness
       const depth = (t<=T.COAST?2: t===T.BEACH?5:7)*z;
@@ -915,6 +1032,8 @@ function buildingPalette(key){
     roastery:['#a67c5a','#866043','#624630'], guildhall:['#cdb27a','#ab9159','#82693c'],
     shipyard:['#8fb0c0','#6e90a2','#4f6d7e'], chapel:['#e4dcc4','#c6bd9f','#9c937a'],
     school:['#d8b0a0','#bb9080','#8f6a5c'], lighthouse:['#f2efe6','#d2cdbb','#a39d88'],
+    colony:['#d8c08a','#b89e68','#8e784a'], spicefarm:['#e08a5a','#bd6e44','#92522f'],
+    mine:['#9aa0a6','#7a8086','#565d63'], pearlbed:['#bfe4e6','#9ec4c8','#75999c'],
   };
   return m[key]||['#cccccc','#aaaaaa','#888888'];
 }
@@ -1100,6 +1219,7 @@ function updateHUD(){
     {k:'👥 People', v:G.pop, t:GOAL.pop, c:'#5fe08a'},
     {k:'💰 Treasury', v:G.gold, t:GOAL.gold, c:'#ffce4f'},
     {k:'😊 Happiness', v:G.happy, t:GOAL.happy, c:'#36c8e0'},
+    {k:'🏝️ Islands', v:islandsSettled(), t:GOAL.islands, c:'#36c8e0'},
   ];
   goals.innerHTML=g.map(o=>{
     const pct=clamp(o.v/o.t*100,0,100);
@@ -1107,6 +1227,27 @@ function updateHUD(){
     return `<div class="goal"><div class="top"><span>${o.k}${done?' ✓':''}</span><span>${fmt(o.v)} / ${fmt(o.t)}</span></div>
       <div class="bar"><i style="width:${pct}%;background:${o.c}"></i></div></div>`;
   }).join('');
+  // archipelago panel
+  const il=document.getElementById('islandList');
+  if(il){
+    const goodOf={spice:['🌶️','spice'], iron:['⛏️','iron'], pearl:['🦪','pearl']};
+    il.innerHTML=G.islands.map(isl=>{
+      const st = isl.settled?'<span class="st set">settled</span>'
+               : isl.discovered?'<span class="st dis">claim it</span>'
+               : '<span class="st unk">unexplored</span>';
+      const g = isl.settled && goodOf[isl.type] ? `<span style="color:var(--muted)">${goodOf[isl.type][0]} ${fmt(G[goodOf[isl.type][1]])}</span>` : '';
+      const nm = isl.discovered? isl.name : '??? island';
+      const em = isl.discovered? isl.em : '🌫️';
+      return `<div class="isl" data-isl="${isl.id}"><span class="em">${em}</span><span class="nm">${nm}</span>${g}${st}</div>`;
+    }).join('');
+    il.querySelectorAll('.isl').forEach(el=>{ el.onclick=()=>{ const isl=G.islands[+el.dataset.isl]; if(isl.discovered) centerOn(isl.cx,isl.cy); }; });
+  }
+  const eb=document.getElementById('exploreBtn');
+  if(eb){
+    const allFound=islandsDiscovered()>=G.islands.length;
+    eb.disabled = allFound || G.gold<G.exploreCost;
+    eb.textContent = allFound? '✓ Archipelago charted' : '🧭 Send Expedition ('+fmt(G.exploreCost)+'💰)';
+  }
   const sol=document.getElementById('solvency');
   if(G.gold<0){ sol.textContent='⚠ DEBT '+(6-G.deficitMonths)+'mo'; sol.className='neg'; }
   else { sol.textContent='Solvent'; sol.className='pos'; }
@@ -1189,7 +1330,7 @@ function onUp(sx,sy){
 
 function zoomAt(sx,sy,factor){
   const z0=G.cam.zoom;
-  const z1=clamp(z0*factor,0.45,2.2);
+  const z1=clamp(z0*factor,0.30,2.2);
   if(z1===z0) return;
   // The grid-space pixel under the cursor is zoom-independent; keep the screen
   // point fixed:  screen = cam + worldPix*zoom  ⇒  worldPix = (screen-cam)/zoom
@@ -1243,6 +1384,9 @@ document.getElementById('tax').oninput=e=>{
   document.getElementById('taxval').textContent=e.target.value+'%';
 };
 
+/* expedition */
+document.getElementById('exploreBtn').onclick=()=>exploreNext();
+
 /* help */
 document.getElementById('helpBtn').onclick=()=>{ document.getElementById('overlay').classList.remove('hidden'); show('helpModal'); };
 document.getElementById('closeHelp').onclick=()=>{ document.getElementById('overlay').classList.add('hidden'); };
@@ -1270,6 +1414,7 @@ function endGame(win,msg){
     <div class="goalpill"><b>${Math.floor(G.pop)}</b>People</div>
     <div class="goalpill"><b>${fmt(G.gold)}</b>Gold</div>
     <div class="goalpill"><b>${Math.round(G.happy)}%</b>Happy</div>
+    <div class="goalpill"><b>${islandsSettled()}/${G.islands.length}</b>Islands</div>
     <div class="goalpill"><b>${yrs}</b>Years</div>`;
 }
 document.getElementById('startBtn').onclick=startGame;
@@ -1279,6 +1424,7 @@ document.getElementById('restartBtn').onclick=()=>{ newGame(); buildCatBar(); in
 document.getElementById('gp1').textContent=GOAL.pop;
 document.getElementById('gp2').textContent=fmt(GOAL.gold);
 document.getElementById('gp3').textContent=GOAL.happy+'%';
+document.getElementById('gp4').textContent=GOAL.islands;
 
 /* ============================================================
    MAIN LOOP

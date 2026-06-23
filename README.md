@@ -6,15 +6,26 @@ A polished, single-file **isometric island trading-port city builder** with a ri
 
 ## 🎯 Goal
 
-Grow your settlement from a humble **Outpost** into a thriving **Metropolis** and hit all three victory targets:
+Grow your home island from a humble **Outpost** into a thriving **Metropolis**, then explore and settle the whole archipelago. Hit all four victory targets:
 
 | Target | Goal |
 |---|---|
-| 👥 Population | **420** colonists |
-| 💰 Treasury | **20,000** gold |
+| 👥 Population | **450** colonists |
+| 💰 Treasury | **22,000** gold |
 | 😊 Happiness | **62%** |
+| 🏝️ Islands settled | **4** |
 
 …without going bankrupt (6 straight months in debt) or starving your people off the island.
+
+## 🧭 Explore & expand the archipelago
+
+You begin on one island in an uncharted sea. Spend gold on **expeditions** to lift the fog and chart neighbouring islands, then build a **🏯 Colony Hub** on a discovered island's coast to settle it and develop the land. Founding settlers sail over with each new colony, and every island has its own **unique riches**:
+
+- **🌶️ Spice Isle** — Spice Gardens grow a rich export
+- **⛏️ Iron Isle** — Iron Mines dig the mountains for ore
+- **🦪 Pearl Atoll** — Pearl Beds harvest a prized luxury
+
+These island goods sell for a fortune, so expansion is your engine for both gold *and* population. Use the **Archipelago** panel to send expeditions and click any island to fly there.
 
 ## 🏆 City ranks & unlocks
 
