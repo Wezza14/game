@@ -6,27 +6,44 @@ A polished, single-file **isometric island trading-port city builder** with a ri
 
 ## 🎯 Goal
 
-Grow your colony until you hit all three victory targets:
+Grow your settlement from a humble **Outpost** into a thriving **Metropolis** and hit all three victory targets:
 
 | Target | Goal |
 |---|---|
-| 👥 Population | **400** colonists |
-| 💰 Treasury | **15,000** gold |
-| 😊 Happiness | **60%** |
+| 👥 Population | **420** colonists |
+| 💰 Treasury | **20,000** gold |
+| 😊 Happiness | **62%** |
 
 …without going bankrupt (6 straight months in debt) or starving your people off the island.
 
+## 🏆 City ranks & unlocks
+
+Your town advances through five ranks as it grows — each unlocks **new buildings**:
+
+**🏕️ Outpost → 🛖 Village → 🏘️ Town → 🏙️ City → 🌆 Metropolis**
+
+So there's always something new on the horizon: cloth & taverns at Village, coffee, chapels, shipyards at Town, schools, guild halls & tenements at City, and the **Grand Lighthouse** wonder at Metropolis.
+
+## 📋 Citizen needs (the heart of the economy)
+
+People don't just eat food. As your town ranks up, citizens **demand goods** (rum/cloth) and then **luxuries** (coffee) — and they consume them **before** anything can be exported. So a bigger city means scaling up your *whole* supply chain, not just spamming houses. There's real tension every turn: **ship rum for gold, or keep it to keep citizens happy and multiplying?** Watch the **Citizen Needs** panel — a red bar means build more of that chain.
+
 ## 🧩 The economy
 
-A genuine production-chain economy with jobs, taxes, supply & demand:
+A genuine production-chain economy with jobs, taxes, and supply & demand:
 
-- **🏠 Housing** (Cottages, Manors) holds colonists — your workforce.
-- **🎣 Fishing Wharves & 🌾 Farms** feed the population. Food *flow* gates growth, so keep producing more than you eat.
-- **🌱 Plantations** grow raw sugar & cotton → **🏭 Distilleries & 🧶 Weavers** refine them into rum & cloth.
-- **⚓ Trade Docks** export finished goods for gold. Prices drift with the market and drop when you flood it (supply & demand).
-- **🛒 Markets & 🍺 Taverns** raise happiness for nearby homes.
-- Every production building needs **workers** — output scales with how well your population staffs the jobs.
+- **🏠 Housing** (Cottage → Manor → Tenement) holds colonists — your workforce.
+- **🎣 Fishing Wharves & 🌾 Farms** feed the population (food *flow* gates growth).
+- **🌱 Plantations → 🏭 Workshops** refine raw crops: sugar→rum, cotton→cloth, beans→coffee.
+- **⚓ Trade Docks** export the surplus for gold; **🛳️ Shipyards** boost trade capacity & prices.
+- **⚒️ Guild Halls** raise the output of nearby industry — cluster your workshops!
+- **🛒 Markets, 🍺 Taverns, ⛪ Chapels & 🏫 Schools** raise happiness for nearby homes.
+- **🗼 Grand Lighthouse** — a metropolis wonder: island-wide happiness and a major trade bonus.
 - Set the **tax rate** to balance income against happiness.
+
+## 🎲 Random events
+
+The seas are never quiet — **trade booms**, **pirate raids**, **bumper harvests**, **immigrant ships**, **droughts**, **storms** and **festivals** keep every game lively.
 
 ## 🎮 Controls
 
