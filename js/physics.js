@@ -357,7 +357,7 @@ const PHYS = {};
         };
         S.vel.y = 0;
         S.angVel.multiplyScalar(0.3);
-        if (window.AUDIO) AUDIO.touchdown(desc);
+        if (typeof AUDIO !== "undefined") AUDIO.touchdown(desc);
       }
       return;
     }

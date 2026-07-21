@@ -85,8 +85,38 @@ const HUD = {};
     drawStatus(state, cx, cy, compact);
     drawWarnings(state, cx, cy);
     drawNavMarkers(state);
+    drawPapi(state, cx, cy);
     if (!compact) drawMinimap(state);
   };
+
+  /* ---------- PAPI glideslope lights (landing challenge) ---------- */
+  function drawPapi(s, cx, cy) {
+    const M = typeof MISSIONS !== "undefined" && MISSIONS.state;
+    if (!M || M.id !== 'landing' || M.phase !== 'running' || M.landing || s.onGround) return;
+    const apt = M.apt;
+    if (!apt) return;
+    // aim point ~250 m past the threshold
+    const ax = apt.x - apt.dirx * (apt.len / 2 - 250);
+    const az = apt.z - apt.dirz * (apt.len / 2 - 250);
+    const dist = Math.hypot(s.pos.x - ax, s.pos.z - az);
+    if (dist < 150 || dist > 8000) return;
+    const angle = U.deg(Math.atan2(s.pos.y - apt.elev, dist));
+    // 4 lights: white = above each threshold, red = below
+    const th = [3.5, 3.2, 2.8, 2.5];
+    const px = cx - 150, py = cy + 150;
+    g.fillStyle = 'rgba(8,20,30,0.55)';
+    g.fillRect(px - 10, py - 10, 96, 20);
+    g.strokeStyle = CYAN_DIM; g.strokeRect(px - 10, py - 10, 96, 20);
+    for (let i = 0; i < 4; i++) {
+      g.beginPath();
+      g.arc(px + i * 22, py, 6, 0, Math.PI * 2);
+      g.fillStyle = angle > th[i] ? 'rgba(255,255,255,0.95)' : 'rgba(255,60,60,0.95)';
+      g.fill();
+    }
+    g.fillStyle = CYAN_DIM;
+    g.font = '10px "Segoe UI", sans-serif';
+    text('GLIDESLOPE ' + angle.toFixed(1) + '°', px - 10, py + 24);
+  }
 
   /* ---------- attitude: horizon + pitch ladder + FPV ---------- */
   function drawAttitude(s, cx, cy, compact) {
@@ -170,7 +200,6 @@ const HUD = {};
     const x = compact ? 12 : Math.max(30, cx - 330);
     const w = 62, h = compact ? 180 : 260;
     const kts = s.ias * U.MS2KTS;
-    const stall = s.def ? 0 : 0;
     g.strokeStyle = CYAN_DIM; g.fillStyle = 'rgba(8,20,30,0.45)';
     g.fillRect(x, cy - h / 2, w, h);
     g.strokeRect(x, cy - h / 2, w, h);
@@ -365,7 +394,7 @@ const HUD = {};
   const _pv = new THREE.Vector3();
 
   function drawNavMarkers(s) {
-    const cam = window.MAIN && MAIN.camera;
+    const cam = typeof MAIN !== "undefined" && MAIN.camera;
     if (!cam) return;
     for (const t of HUD.navTargets) {
       if (t.done) continue;

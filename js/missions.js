@@ -239,9 +239,13 @@ const MISSIONS = {};
     }
   }
 
+  let balloonSyncT = 0;
+
   function updateBalloons(S, dt) {
     const LIMIT = 240;
     const t = performance.now() / 1000;
+    balloonSyncT += dt;
+    if (balloonSyncT > 1.5) { balloonSyncT = 0; syncBalloonTargets(); }  // markers track wind drift
     for (const b of M.balloons) {
       if (b.popped) continue;
       b.grp.position.y = b.y + Math.sin(t * 0.4 + b.phase) * 6;

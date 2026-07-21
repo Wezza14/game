@@ -237,7 +237,7 @@ const SKY = {};
       const fx = document.getElementById('flashfx');
       fx.style.transition = 'none'; fx.style.opacity = 0.55;
       setTimeout(() => { fx.style.transition = 'opacity .35s'; fx.style.opacity = 0; }, 60);
-      if (window.AUDIO) AUDIO.thunder();
+      if (typeof AUDIO !== "undefined") AUDIO.thunder();
     }
   }
 

@@ -298,6 +298,7 @@ const MAIN = {};
       MAIN.flash('FLAPS ' + Math.round(PHYS.state.flapTarget * 100) + '%');
     };
     INPUT.on.pause = () => {
+      if (!el('helpPanel').classList.contains('hidden')) { showHelp(false); return; }
       if (mode === 'flying') setPaused(true);
       else if (mode === 'paused') setPaused(false);
       else if (mode === 'result') { el('resultScreen').classList.add('hidden'); toMenu(); }

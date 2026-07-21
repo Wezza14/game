@@ -41,7 +41,7 @@ const INPUT = {};
       case 'KeyY':
         INPUT.mouseYoke = !INPUT.mouseYoke;
         mouseX = 0; mouseY = 0;
-        if (window.MAIN) MAIN.flash(INPUT.mouseYoke ? 'MOUSE YOKE ON' : 'MOUSE YOKE OFF');
+        if (typeof MAIN !== 'undefined') MAIN.flash(INPUT.mouseYoke ? 'MOUSE YOKE ON' : 'MOUSE YOKE OFF');
         break;
     }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
