@@ -232,7 +232,14 @@ const PHYS = {};
 
     // pitch trim reference: base alpha + trim; in casual mode add the
     // back-pressure a pilot would hold in a bank (keeps turns level & brisk)
-    const alphaRef = U.rad(1.5) + S.trim * U.rad(6);
+    // casual mode: alphaRef slowly follows the flown alpha ("auto-trim"),
+    // so the plane holds its trajectory hands-off instead of hunting its
+    // fixed trim speed. Sim mode keeps honest speed stability + manual trim.
+    if (!PHYS.simMode && !S.onGround && Math.abs(inp.pitch) < 0.4) {
+      S.autoTrim = U.damp(S.autoTrim || 0, U.clamp(alpha, U.rad(-3), U.rad(9)), 0.25, dt);
+    }
+    const alphaRef = (PHYS.simMode ? U.rad(1.5) : U.rad(1.5) * 0.3 + (S.autoTrim || 0) * 0.85)
+      + S.trim * U.rad(6);
     if (!PHYS.simMode && !S.onGround && q > 100 && Math.abs(S.roll) > U.rad(8)) {
       // turn assist: feed elevator to hold the load factor of a level turn
       const gReq = Math.min(1 / Math.max(Math.abs(Math.cos(S.roll)), 0.35), 2.6);

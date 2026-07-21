@@ -418,7 +418,7 @@ const MAIN = {};
     } else if (camMode === 1) {    // cockpit (just ahead of the canopy)
       const cc = planeDef.id === 'vulcan' ? _v1.set(0, 1.0, -5.0)
         : planeDef.id === 'falcon' ? _v1.set(0, 0.95, -1.6)
-        : _v1.set(0, 0.95, -2.0);
+        : _v1.set(0, 1.08, -2.4);
       cc.applyQuaternion(S.quat);
       camera.position.copy(S.pos).add(_v1);
       _v2.set(0, 0.6, -60).applyQuaternion(S.quat).add(camera.position);

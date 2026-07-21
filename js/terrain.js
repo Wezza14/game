@@ -103,7 +103,7 @@ const TERRAIN = {};
     U.mixColor(_cc, C_SAND, sand, _cc);
     // rock on slopes
     U.mixColor(C_ROCK, C_ROCK2, patch, _c2);
-    const rocky = U.sstep(0.14, 0.34, slope);
+    const rocky = U.sstep(0.10, 0.28, slope);
     U.mixColor(_cc, _c2, rocky, _cc);
     // snow high up on gentle slopes
     const snow = U.sstep(1250, 1500, h + patch * 160) * (1 - U.sstep(0.25, 0.5, slope));

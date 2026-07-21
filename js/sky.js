@@ -145,7 +145,7 @@ const SKY = {};
     for (let i = 0; i < N; i++) {
       const mat = new THREE.SpriteMaterial({
         map: cloudTex, transparent: true, depthWrite: false,
-        opacity: 0.85, rotation: rand() * Math.PI * 2, fog: true
+        opacity: 0.85, rotation: (rand() - 0.5) * 0.35, fog: true
       });
       const s = new THREE.Sprite(mat);
       const sc = 700 + rand() * 1500;
@@ -153,7 +153,7 @@ const SKY = {};
       s.userData.phase = rand() * 1000;
       s.userData.alt = U.lerp(CFG.WORLD.cloudBase, CFG.WORLD.cloudTop, rand());
       s.userData.rank = rand();     // decides visibility vs coverage
-      s.position.set((rand() - 0.5) * 2, s.userData.alt, (rand() - 0.5) * 2);
+      s.position.set((rand() - 0.5) * 30000, s.userData.alt, (rand() - 0.5) * 30000);
       cloudSprites.push(s);
       cloudGroup.add(s);
     }
