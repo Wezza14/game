@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Skybound — Flight Simulator</title>
+<style>
+  :root{
+    --hud:#9fe8ff; --hud-dim:rgba(159,232,255,.55); --warn:#ff5252; --ok:#7dff8a;
+    --panel:rgba(10,18,28,.86); --panel-edge:rgba(120,200,255,.25);
+    --gold:#ffd24d;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#04070c;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none}
+  canvas#gl{position:fixed;inset:0;display:block}
+  canvas#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+
+  /* ---------- generic UI ---------- */
+  .screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 30%,rgba(20,45,80,.55),rgba(2,5,10,.88));backdrop-filter:blur(6px)}
+  .hidden{display:none!important}
+  .card{background:var(--panel);border:1px solid var(--panel-edge);border-radius:14px;padding:26px 30px;
+    color:#dcecf7;box-shadow:0 20px 60px rgba(0,0,0,.6);max-width:min(860px,94vw);max-height:92vh;overflow:auto}
+  h1.logo{font-size:44px;letter-spacing:8px;font-weight:800;color:#fff;text-align:center;
+    text-shadow:0 0 24px rgba(90,190,255,.8),0 2px 0 rgba(0,0,0,.5)}
+  h1.logo small{display:block;font-size:13px;letter-spacing:6px;color:var(--hud);font-weight:400;margin-top:6px}
+  .subtitle{text-align:center;color:#8fb2c9;font-size:13px;margin:10px 0 18px}
+  .btn{display:inline-block;background:linear-gradient(180deg,#1d5f8f,#134264);color:#eaf6ff;border:1px solid #3d8fc9;
+    border-radius:9px;padding:10px 22px;font-size:15px;font-weight:600;cursor:pointer;letter-spacing:1px;
+    transition:transform .08s,box-shadow .12s,filter .12s}
+  .btn:hover{filter:brightness(1.25);box-shadow:0 0 18px rgba(80,180,255,.45);transform:translateY(-1px)}
+  .btn.primary{background:linear-gradient(180deg,#2e86c9,#1a5a88);font-size:17px;padding:12px 34px}
+  .btn.small{padding:6px 14px;font-size:12px}
+  .btn.ghost{background:transparent;border-color:rgba(140,200,255,.35)}
+  .row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+  .seg{display:flex;border:1px solid var(--panel-edge);border-radius:8px;overflow:hidden}
+  .seg button{background:transparent;border:0;color:#9db8cc;padding:7px 14px;font-size:12.5px;cursor:pointer;letter-spacing:.5px}
+  .seg button.on{background:#1c4f78;color:#fff}
+  label.opt{display:flex;align-items:center;gap:8px;font-size:13px;color:#a8c4d8;cursor:pointer}
+  select,input[type=range]{accent-color:#3d9fe0}
+  select{background:#0d2234;color:#cfe8fa;border:1px solid var(--panel-edge);border-radius:6px;padding:6px 10px;font-size:13px}
+
+  /* aircraft cards */
+  .planes{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+  .plane-card{width:196px;border:1px solid var(--panel-edge);border-radius:12px;padding:14px;cursor:pointer;
+    background:rgba(20,40,60,.45);transition:all .15s;text-align:center}
+  .plane-card:hover{border-color:#5ab5ec;transform:translateY(-2px)}
+  .plane-card.sel{border-color:var(--gold);background:rgba(60,80,40,.25);box-shadow:0 0 22px rgba(255,210,77,.25)}
+  .plane-card .icon{font-size:38px;margin-bottom:4px}
+  .plane-card h3{font-size:16px;color:#fff;margin-bottom:2px}
+  .plane-card .tag{font-size:11px;color:var(--hud);letter-spacing:1px;margin-bottom:8px}
+  .stat{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#8fb2c9;margin:3px 0}
+  .stat .bar{flex:1;height:5px;background:rgba(255,255,255,.09);border-radius:3px;overflow:hidden}
+  .stat .bar i{display:block;height:100%;background:linear-gradient(90deg,#2e86c9,#6fd0ff);border-radius:3px}
+
+  /* mission cards */
+  .missions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+  .mission-card{width:170px;border:1px solid var(--panel-edge);border-radius:10px;padding:12px;cursor:pointer;
+    background:rgba(20,40,60,.45);transition:all .15s;font-size:12px;color:#9db8cc;text-align:center}
+  .mission-card:hover{border-color:#5ab5ec}
+  .mission-card.sel{border-color:var(--gold);box-shadow:0 0 16px rgba(255,210,77,.22)}
+  .mission-card h4{color:#fff;font-size:13.5px;margin:4px 0 6px}
+  .mission-card .icon{font-size:26px}
+  .mission-card .best{margin-top:6px;color:var(--gold);font-size:11px;min-height:14px}
+
+  .settings-grid{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;align-items:center;font-size:13px;color:#a8c4d8;margin:8px 0}
+
+  /* in-game overlays */
+  #topbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:8;display:flex;gap:10px;align-items:center;
+    background:var(--panel);border:1px solid var(--panel-edge);border-radius:9px;padding:6px 14px;color:#cfe8fa;font-size:12.5px;pointer-events:none}
+  #topbar b{color:#fff}
+  #objective{position:fixed;top:104px;left:50%;transform:translateX(-50%);z-index:8;color:var(--gold);font-size:14px;
+    text-shadow:0 1px 4px #000;pointer-events:none;letter-spacing:.5px;text-align:center}
+  #msgflash{position:fixed;top:26%;left:50%;transform:translateX(-50%);z-index:9;color:#fff;font-size:26px;font-weight:700;
+    text-shadow:0 0 18px rgba(120,220,255,.8),0 2px 6px #000;pointer-events:none;opacity:0;transition:opacity .3s;text-align:center;letter-spacing:1px}
+  #alertbox{position:fixed;top:34%;left:50%;transform:translateX(-50%);z-index:9;color:var(--warn);font-size:20px;font-weight:800;
+    letter-spacing:4px;text-shadow:0 0 14px rgba(255,60,60,.7);pointer-events:none;opacity:0}
+  #helpHint{position:fixed;bottom:10px;left:12px;z-index:8;color:rgba(180,220,245,.55);font-size:11.5px;pointer-events:none}
+  #camHint{position:fixed;bottom:10px;right:12px;z-index:8;color:rgba(180,220,245,.55);font-size:11.5px;pointer-events:none}
+
+  /* help overlay */
+  #helpPanel{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;background:rgba(3,8,14,.82)}
+  #helpPanel .card{font-size:13px}
+  .keys{display:grid;grid-template-columns:repeat(2,minmax(240px,1fr));gap:4px 30px;margin-top:10px}
+  .keys div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed rgba(120,180,220,.12);color:#a8c4d8}
+  .keys kbd{background:#12283a;border:1px solid #2d5b80;border-radius:5px;padding:1px 8px;font-size:11.5px;color:#cfe8fa;font-family:inherit}
+
+  /* results modal */
+  #resultCard h2{text-align:center;color:#fff;font-size:26px;margin-bottom:4px}
+  #resultStars{text-align:center;font-size:34px;letter-spacing:6px;margin:8px 0;color:var(--gold);text-shadow:0 0 16px rgba(255,210,77,.5)}
+  #resultBody{text-align:center;color:#a8c4d8;font-size:14px;white-space:pre-line;margin-bottom:14px}
+
+  /* touch controls */
+  #touchUI{position:fixed;inset:0;z-index:12;pointer-events:none;display:none}
+  #touchUI.on{display:block}
+  #stickZone{position:absolute;right:12px;bottom:12px;width:150px;height:150px;border-radius:50%;
+    border:2px solid rgba(140,210,255,.35);background:rgba(20,40,60,.25);pointer-events:auto}
+  #stickNub{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;transform:translate(-50%,-50%);
+    background:rgba(120,200,255,.35);border:2px solid rgba(160,220,255,.6)}
+  #thrZone{position:absolute;left:12px;bottom:12px;width:54px;height:170px;border-radius:12px;
+    border:2px solid rgba(140,210,255,.35);background:rgba(20,40,60,.25);pointer-events:auto}
+  #thrFill{position:absolute;left:0;bottom:0;width:100%;height:50%;background:rgba(120,200,255,.35);border-radius:0 0 10px 10px}
+  .tbtn{position:absolute;pointer-events:auto;background:rgba(20,40,60,.5);border:1px solid rgba(140,210,255,.4);
+    color:#cfe8fa;border-radius:9px;padding:9px 13px;font-size:13px}
+  #tRudL{left:80px;bottom:26px}#tRudR{left:132px;bottom:26px}
+  #tCam{right:180px;bottom:118px}#tGear{right:180px;bottom:70px}#tFlap{right:180px;bottom:22px}#tBrake{right:12px;bottom:176px}
+
+  #vignette{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;
+    background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.9) 100%)}
+  #redout{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(160,0,0,.85) 100%)}
+  #whiteout{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;background:#dfe9ef}
+  #flashfx{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;background:#fff}
+
+  #loading{position:fixed;inset:0;z-index:40;background:#04070c;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;color:var(--hud)}
+  #loading .spin{width:46px;height:46px;border:3px solid rgba(120,200,255,.2);border-top-color:#6fd0ff;border-radius:50%;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  @media (max-width:700px){
+    h1.logo{font-size:30px;letter-spacing:5px}
+    .keys{grid-template-columns:1fr}
+    #topbar{font-size:11px;padding:5px 8px;gap:6px}
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<div id="vignette"></div><div id="redout"></div><div id="whiteout"></div><div id="flashfx"></div>
+
+<div id="topbar" class="hidden"></div>
+<div id="objective" class="hidden"></div>
+<div id="msgflash"></div>
+<div id="alertbox"></div>
+<div id="helpHint">H — controls &nbsp;•&nbsp; Esc — menu</div>
+<div id="camHint"></div>
+
+<!-- ======================= TITLE / MENU ======================= -->
+<div id="menuScreen" class="screen">
+  <div class="card" style="text-align:center">
+    <h1 class="logo">SKYBOUND<small>FLIGHT SIMULATOR</small></h1>
+    <div class="subtitle" id="menuSubtitle">Procedural island world • real aerodynamics • day &amp; night</div>
+
+    <div style="margin:6px 0 2px;color:#7fa8c2;font-size:12px;letter-spacing:2px">AIRCRAFT</div>
+    <div class="planes" id="planeCards"></div>
+
+    <div style="margin:10px 0 2px;color:#7fa8c2;font-size:12px;letter-spacing:2px">MISSION</div>
+    <div class="missions" id="missionCards"></div>
+
+    <div class="row" style="margin:12px 0 6px;align-items:center">
+      <label class="opt">Airport
+        <select id="selAirport"></select>
+      </label>
+      <label class="opt">Start
+        <select id="selStart">
+          <option value="runway">On runway</option>
+          <option value="air">In the air</option>
+          <option value="final">On final approach</option>
+        </select>
+      </label>
+      <label class="opt">Time
+        <select id="selTime">
+          <option value="8.5">Morning</option>
+          <option value="13">Midday</option>
+          <option value="17.8">Sunset</option>
+          <option value="23">Night</option>
+        </select>
+      </label>
+      <label class="opt">Weather
+        <select id="selWeather">
+          <option value="clear">Clear</option>
+          <option value="scattered">Scattered clouds</option>
+          <option value="overcast">Overcast</option>
+          <option value="storm">Storm</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row" style="margin:6px 0 14px;align-items:center">
+      <label class="opt">Handling
+        <span class="seg" id="segHandling">
+          <button data-v="casual" class="on">Casual</button><button data-v="sim">Realistic</button>
+        </span>
+      </label>
+      <label class="opt"><input type="checkbox" id="chkSound" checked> Sound</label>
+      <label class="opt">Wind
+        <input type="range" id="rngWind" min="0" max="18" value="4" step="1" style="width:90px">
+        <span id="windLabel" style="min-width:46px;display:inline-block">4 m/s</span>
+      </label>
+    </div>
+
+    <button class="btn primary" id="btnFly">▶ &nbsp;TAKE OFF</button>
+    <div style="margin-top:14px">
+      <button class="btn small ghost" id="btnHelpMenu">Controls</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= PAUSE ======================= -->
+<div id="pauseScreen" class="screen hidden">
+  <div class="card" style="text-align:center;min-width:300px">
+    <h2 style="color:#fff;letter-spacing:3px;margin-bottom:16px">PAUSED</h2>
+    <div class="row" style="flex-direction:column;align-items:stretch;gap:9px">
+      <button class="btn" id="btnResume">Resume</button>
+      <button class="btn ghost" id="btnRestart">Restart mission</button>
+      <button class="btn ghost" id="btnHelpPause">Controls</button>
+      <button class="btn ghost" id="btnQuit">Back to hangar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= RESULTS ======================= -->
+<div id="resultScreen" class="screen hidden">
+  <div class="card" id="resultCard" style="min-width:320px">
+    <h2 id="resultTitle">Mission complete</h2>
+    <div id="resultStars"></div>
+    <div id="resultBody"></div>
+    <div class="row">
+      <button class="btn" id="btnAgain">Fly again</button>
+      <button class="btn ghost" id="btnToMenu">Hangar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= HELP ======================= -->
+<div id="helpPanel" class="hidden">
+  <div class="card">
+    <h2 style="color:#fff;text-align:center;letter-spacing:2px;margin-bottom:4px">CONTROLS</h2>
+    <div class="subtitle">Keyboard, mouse, gamepad and touch are all supported</div>
+    <div class="keys">
+      <div><span>Pitch (nose up / down)</span><span><kbd>↑</kbd> <kbd>↓</kbd></span></div>
+      <div><span>Roll (bank left / right)</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+      <div><span>Rudder (yaw)</span><span><kbd>A</kbd> <kbd>D</kbd></span></div>
+      <div><span>Throttle up / down</span><span><kbd>W</kbd> <kbd>S</kbd></span></div>
+      <div><span>Full / idle throttle</span><span><kbd>Shift</kbd> <kbd>X</kbd></span></div>
+      <div><span>Flaps extend / retract</span><span><kbd>F</kbd> <kbd>V</kbd></span></div>
+      <div><span>Landing gear</span><span><kbd>G</kbd></span></div>
+      <div><span>Wheel brakes</span><span><kbd>B</kbd> (hold)</span></div>
+      <div><span>Elevator trim</span><span><kbd>[</kbd> <kbd>]</kbd></span></div>
+      <div><span>Camera view</span><span><kbd>C</kbd></span></div>
+      <div><span>Look around (orbit cam)</span><span>Mouse drag</span></div>
+      <div><span>Zoom</span><span>Mouse wheel</span></div>
+      <div><span>Mouse yoke on/off</span><span><kbd>Y</kbd></span></div>
+      <div><span>Smoke trail</span><span><kbd>N</kbd></span></div>
+      <div><span>Time speed ×1 ×8 ×60</span><span><kbd>T</kbd></span></div>
+      <div><span>Reset / respawn</span><span><kbd>R</kbd></span></div>
+      <div><span>Pause / menu</span><span><kbd>Esc</kbd> or <kbd>P</kbd></span></div>
+      <div><span>This help</span><span><kbd>H</kbd></span></div>
+    </div>
+    <div style="margin-top:12px;color:#7fa8c2;font-size:12px;line-height:1.6">
+      <b style="color:#cfe8fa">Flying tips:</b> take off around 60&nbsp;kts (rotate gently), keep the nose near the horizon and
+      use small inputs. Watch the <span style="color:var(--warn)">STALL</span> warning — if it fires, lower the nose and add power.
+      Land into the wind, full flaps, ~65&nbsp;kts, and flare just before touchdown so you sink at &lt;300&nbsp;fpm.
+      Gamepad: left stick = pitch/roll, triggers or right stick X = rudder, bumpers = throttle.
+    </div>
+    <div style="text-align:center;margin-top:14px"><button class="btn" id="btnCloseHelp">Close</button></div>
+  </div>
+</div>
+
+<!-- ======================= TOUCH ======================= -->
+<div id="touchUI">
+  <div id="stickZone"><div id="stickNub"></div></div>
+  <div id="thrZone"><div id="thrFill"></div></div>
+  <button class="tbtn" id="tRudL">⟲</button>
+  <button class="tbtn" id="tRudR">⟳</button>
+  <button class="tbtn" id="tCam">📷</button>
+  <button class="tbtn" id="tGear">Gear</button>
+  <button class="tbtn" id="tFlap">Flaps</button>
+  <button class="tbtn" id="tBrake">Brake</button>
+</div>
+
+<div id="loading"><div class="spin"></div><div>Building the world…</div></div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/config.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/planes.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/input.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
