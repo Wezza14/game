@@ -74,3 +74,11 @@ The seas are never quiet — **trade booms**, **pirate raids**, **bumper harvest
 ---
 
 *Built as a single self-contained HTML file — canvas isometric rendering, animated water, drifting clouds, and trade ships that sail in when you export.*
+
+---
+
+## 🏡 Also in this repo: [Hearthside](hearthside/)
+
+A second single-file game — a **compact isometric life sim**. Build a home on a walkable neighbourhood, fill it with things, and watch the people you designed try to have a life in it. Needs, traits, moods, relationships, careers, skills and a diary that writes itself.
+
+**Play it:** open [`hearthside/index.html`](hearthside/index.html) · [read more](hearthside/README.md)

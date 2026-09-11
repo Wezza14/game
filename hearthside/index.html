@@ -1,0 +1,3867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Hearthside — A Little Life Sim</title>
+<style>
+  :root{
+    --bg:#141019; --panel:rgba(28,22,36,.92); --panel2:rgba(38,30,48,.95);
+    --ink:#f3ecf7; --muted:#a294b4; --line:rgba(255,255,255,.10);
+    --gold:#ffcc66; --good:#6fe3a1; --bad:#ff7a7a; --warn:#ffb35c;
+    --accent:#c98bff; --accent2:#66d6d0;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;
+    font-size:13px}
+  canvas{display:block;position:absolute;inset:0}
+  #game{position:absolute;inset:0;cursor:default}
+  #game.panning{cursor:grabbing}
+  #game.placing{cursor:crosshair}
+  .hidden{display:none !important}
+  button{font-family:inherit}
+
+  /* ---------------- Top bar ---------------- */
+  #topbar{position:absolute;top:0;left:0;right:0;height:50px;display:flex;align-items:center;gap:8px;
+    padding:0 10px;background:linear-gradient(180deg,rgba(16,12,22,.97),rgba(16,12,22,.72));
+    backdrop-filter:blur(7px);border-bottom:1px solid var(--line);z-index:30}
+  .chip{display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:10px;background:rgba(255,255,255,.05)}
+  .chip .ic{font-size:17px}
+  .chip .col{display:flex;flex-direction:column;line-height:1.1}
+  .chip .v{font-weight:bold;font-size:14px}
+  .chip .l{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  #money .v{color:var(--gold)}
+  #tspacer{flex:1}
+  .tbtn{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);
+    border-radius:9px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:bold;white-space:nowrap}
+  .tbtn:hover{background:rgba(255,255,255,.13)}
+  .tbtn.on{background:linear-gradient(180deg,#8d4fd0,#6a34a8);border-color:#b37ce8}
+  .spd{display:flex;gap:3px;background:rgba(0,0,0,.3);padding:3px;border-radius:10px}
+  .spd button{width:30px;height:28px;border-radius:7px;border:1px solid transparent;background:transparent;
+    color:var(--muted);cursor:pointer;font-weight:bold;font-size:12px}
+  .spd button.on{background:var(--accent);color:#1a0f28;border-color:#ddb4ff}
+
+  /* ---------------- Household strip ---------------- */
+  #famstrip{position:absolute;top:58px;left:10px;z-index:25;display:flex;gap:7px}
+  .fchip{width:56px;padding:6px 4px 5px;border-radius:12px;background:var(--panel);border:1px solid var(--line);
+    cursor:pointer;text-align:center;transition:transform .12s}
+  .fchip:hover{transform:translateY(-2px)}
+  .fchip.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 4px 16px rgba(140,60,220,.35)}
+  .fchip canvas{position:static;width:44px;height:44px;display:block;margin:0 auto}
+  .fchip .nm{font-size:9.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fchip .mo{font-size:13px;line-height:1}
+  .fchip .ring{height:3px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:3px;overflow:hidden}
+  .fchip .ring i{display:block;height:100%;background:var(--good)}
+
+  /* ---------------- Sim panel (left) ---------------- */
+  #simpanel{position:absolute;left:10px;bottom:52px;width:236px;z-index:25;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px;
+    backdrop-filter:blur(7px);box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  #simpanel h3{margin:0 0 2px;font-size:14px}
+  #simpanel .sub{font-size:10.5px;color:var(--muted);margin-bottom:8px}
+  .mood{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:9px;margin-bottom:8px;
+    background:rgba(255,255,255,.05);font-size:11.5px;font-weight:bold}
+  .mood .em{font-size:16px}
+  .need{margin:5px 0}
+  .need .top{display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:2px;color:var(--muted)}
+  .need .top b{color:var(--ink);font-weight:normal}
+  .nbar{height:7px;border-radius:4px;background:rgba(0,0,0,.35);overflow:hidden}
+  .nbar i{display:block;height:100%;border-radius:4px;transition:width .25s}
+  #queue{margin-top:9px;border-top:1px solid var(--line);padding-top:7px;min-height:16px}
+  #queue .qi{display:flex;align-items:center;gap:6px;font-size:11px;padding:3px 5px;border-radius:7px;margin:2px 0;
+    background:rgba(255,255,255,.05)}
+  #queue .qi.cur{background:rgba(201,139,255,.18);border:1px solid rgba(201,139,255,.35)}
+  #queue .qi .x{margin-left:auto;cursor:pointer;color:var(--muted);font-size:13px}
+  #queue .qi .x:hover{color:var(--bad)}
+  #queue .prog{height:3px;background:rgba(255,255,255,.13);border-radius:2px;margin-top:3px;overflow:hidden}
+  #queue .prog i{display:block;height:100%;background:var(--accent2)}
+
+  /* ---------------- Right dock ---------------- */
+  #dock{position:absolute;right:10px;top:58px;bottom:52px;width:272px;z-index:25;display:flex;flex-direction:column;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(7px);
+    box-shadow:0 8px 30px rgba(0,0,0,.45);overflow:hidden}
+  #docktabs{display:flex;border-bottom:1px solid var(--line);flex-shrink:0}
+  #docktabs button{flex:1;padding:9px 2px;background:transparent;border:none;color:var(--muted);cursor:pointer;
+    font-size:11px;font-weight:bold;border-bottom:2px solid transparent}
+  #docktabs button.on{color:var(--ink);border-bottom-color:var(--accent);background:rgba(201,139,255,.10)}
+  #dockbody{flex:1;overflow-y:auto;padding:10px}
+  #dockbody::-webkit-scrollbar{width:7px}
+  #dockbody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
+  .sect{font-size:9.5px;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);margin:11px 0 5px}
+  .sect:first-child{margin-top:0}
+  .row{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:9px;background:rgba(255,255,255,.04);
+    margin:4px 0;font-size:11.5px}
+  .row .em{font-size:15px}
+  .row .gr{flex:1;min-width:0}
+  .row .gr .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .gr .s{font-size:9.5px;color:var(--muted)}
+  .row .rt{font-size:11px;font-weight:bold;color:var(--gold)}
+  .lvbar{height:5px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden;margin-top:3px}
+  .lvbar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+  .trait{display:inline-block;padding:3px 8px;border-radius:8px;background:rgba(201,139,255,.16);
+    border:1px solid rgba(201,139,255,.3);font-size:10.5px;margin:2px 3px 2px 0}
+  .asp{padding:8px;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:6px}
+  .asp .st{display:flex;gap:6px;align-items:flex-start;font-size:11px;margin:5px 0}
+  .asp .st .bx{width:14px;height:14px;border-radius:4px;border:1px solid var(--line);flex-shrink:0;margin-top:1px;
+    display:flex;align-items:center;justify-content:center;font-size:10px}
+  .asp .st.done .bx{background:var(--good);border-color:var(--good);color:#10301e}
+  .asp .st.done{color:var(--muted);text-decoration:line-through}
+  .relbar{display:flex;gap:3px;align-items:center;margin-top:3px}
+  .relbar .b{flex:1;height:5px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden}
+  .relbar .b i{display:block;height:100%}
+  #diary .ev{font-size:11px;padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.04);margin:4px 0;
+    line-height:1.35}
+  #diary .ev .tm{color:var(--muted);font-size:9.5px;display:block;margin-bottom:2px}
+  #diary .ev.good{border-left:3px solid var(--good)}
+  #diary .ev.bad{border-left:3px solid var(--bad)}
+  #diary .ev.big{border-left:3px solid var(--gold)}
+
+  /* ---------------- Bottom bar ---------------- */
+  #bottombar{position:absolute;left:0;right:0;bottom:0;z-index:26;
+    background:linear-gradient(0deg,rgba(16,12,22,.98),rgba(16,12,22,.75));backdrop-filter:blur(7px);
+    border-top:1px solid var(--line);padding:7px 10px 9px}
+  #catbar{display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap}
+  .cat{padding:5px 11px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid var(--line);
+    cursor:pointer;font-size:11px;font-weight:bold;color:var(--muted)}
+  .cat:hover{background:rgba(255,255,255,.11)}
+  .cat.on{background:linear-gradient(180deg,#8d4fd0,#6a34a8);color:#fff;border-color:#b37ce8}
+  #palette{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px;min-height:64px}
+  #palette::-webkit-scrollbar{height:7px}
+  #palette::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
+  .item{flex-shrink:0;width:76px;padding:5px 4px;border-radius:11px;background:rgba(255,255,255,.05);
+    border:1px solid var(--line);cursor:pointer;text-align:center}
+  .item:hover{background:rgba(255,255,255,.12)}
+  .item.sel{border-color:var(--accent);background:rgba(201,139,255,.2)}
+  .item.no{opacity:.42;cursor:not-allowed}
+  .item .em{font-size:21px;line-height:1.15}
+  .item .nm{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .pr{font-size:9.5px;color:var(--gold);font-weight:bold}
+  #livehint{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--muted);
+    padding:2px 4px}
+  #bottombar.live{padding:6px 10px 7px}
+  body.building #simpanel, body.building #dock{bottom:128px}
+
+  /* ---------------- Context menu ---------------- */
+  #ctx{position:absolute;z-index:60;min-width:186px;max-width:270px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 40px rgba(0,0,0,.6);
+    backdrop-filter:blur(9px);max-height:60vh;overflow-y:auto}
+  #ctx .hd{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:4px 8px 6px}
+  #ctx .mi{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;cursor:pointer;font-size:12px}
+  #ctx .mi:hover{background:rgba(201,139,255,.22)}
+  #ctx .mi.no{opacity:.4;cursor:not-allowed}
+  #ctx .mi.no:hover{background:transparent}
+  #ctx .mi .em{font-size:15px;width:19px;text-align:center}
+  #ctx .mi .sm{margin-left:auto;font-size:9.5px;color:var(--muted)}
+  #ctx .sep{height:1px;background:var(--line);margin:4px 6px}
+
+  /* ---------------- Toast / event ---------------- */
+  #toasts{position:absolute;top:58px;left:50%;transform:translateX(-50%);z-index:50;
+    display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+  .toast{padding:8px 15px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);
+    font-size:12px;box-shadow:0 6px 22px rgba(0,0,0,.5);animation:pop .25s}
+  .toast.good{border-color:rgba(111,227,161,.55)} .toast.bad{border-color:rgba(255,122,122,.55)}
+  .toast.big{border-color:var(--gold);font-weight:bold}
+  @keyframes pop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+
+  /* ---------------- Overlays ---------------- */
+  .overlay{position:absolute;inset:0;z-index:80;background:rgba(10,7,15,.88);backdrop-filter:blur(5px);
+    display:flex;align-items:center;justify-content:center;padding:16px}
+  .sheet{width:100%;max-width:880px;max-height:94vh;overflow-y:auto;background:var(--panel2);
+    border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 20px 70px rgba(0,0,0,.65)}
+  .sheet h2{margin:0 0 3px;font-size:21px}
+  .sheet .lead{color:var(--muted);font-size:12px;margin-bottom:15px}
+  .cas{display:grid;grid-template-columns:220px 1fr;gap:18px}
+  @media (max-width:720px){.cas{grid-template-columns:1fr}}
+  #casPreview{background:linear-gradient(180deg,#2a2035,#1a1422);border-radius:14px;border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;min-height:250px}
+  #casPreview canvas{position:static;width:150px;height:190px}
+  .fgrp{margin-bottom:11px}
+  .fgrp label{display:block;font-size:9.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);
+    margin-bottom:4px}
+  .fgrp input[type=text]{width:100%;padding:8px 10px;border-radius:9px;background:rgba(0,0,0,.32);
+    border:1px solid var(--line);color:var(--ink);font-size:13px;font-family:inherit}
+  .swatches{display:flex;gap:5px;flex-wrap:wrap}
+  .sw{width:26px;height:26px;border-radius:8px;cursor:pointer;border:2px solid transparent}
+  .sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+  .opts{display:flex;gap:5px;flex-wrap:wrap}
+  .opt{padding:5px 11px;border-radius:9px;background:rgba(255,255,255,.06);border:1px solid var(--line);
+    cursor:pointer;font-size:11px}
+  .opt:hover{background:rgba(255,255,255,.13)}
+  .opt.on{background:var(--accent);color:#1a0f28;border-color:#ddb4ff;font-weight:bold}
+  .opt.no{opacity:.35;cursor:not-allowed}
+  .btnrow{display:flex;gap:9px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  .btn{padding:10px 19px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.07);
+    color:var(--ink);cursor:pointer;font-size:13px;font-weight:bold}
+  .btn:hover{background:rgba(255,255,255,.14)}
+  .btn.pri{background:linear-gradient(180deg,#9a5ae0,#6f33b4);border-color:#c08cf0}
+  .btn.pri:hover{filter:brightness(1.12)}
+  .btn:disabled{opacity:.4;cursor:not-allowed;filter:none}
+  .roster{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:13px}
+  .rcard{width:96px;padding:8px 5px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);
+    text-align:center;position:relative}
+  .rcard canvas{position:static;width:56px;height:70px}
+  .rcard .nm{font-size:11px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rcard .tr{font-size:9px;color:var(--muted);line-height:1.25;margin-top:2px}
+  .rcard .del{position:absolute;top:3px;right:5px;cursor:pointer;color:var(--muted);font-size:13px}
+  .rcard .del:hover{color:var(--bad)}
+  .rcard.add{display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:24px;color:var(--muted);
+    min-height:104px;border-style:dashed}
+  .rcard.add:hover{color:var(--ink);background:rgba(255,255,255,.1)}
+  .help{font-size:12px;line-height:1.65;color:#d9cfe4}
+  .help h4{margin:14px 0 5px;font-size:13px;color:var(--ink)}
+  .help kbd{background:rgba(255,255,255,.11);border:1px solid var(--line);border-radius:5px;padding:1px 6px;
+    font-size:11px;font-family:inherit}
+  .help ul{margin:5px 0;padding-left:19px}
+  .help li{margin:3px 0}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="cv"></canvas>
+</div>
+
+<!-- ============ TOP BAR ============ -->
+<div id="topbar">
+  <div class="chip" id="money"><div class="ic">💷</div><div class="col"><div class="v" id="vMoney">0</div><div class="l">Funds</div></div></div>
+  <div class="chip"><div class="ic">🗓️</div><div class="col"><div class="v" id="vDate">Mon</div><div class="l" id="vDay">Day 1</div></div></div>
+  <div class="chip"><div class="ic" id="vClockIc">🕘</div><div class="col"><div class="v" id="vTime">8:00</div><div class="l">Time</div></div></div>
+  <div class="spd">
+    <button data-s="0" title="Pause (Space)">❚❚</button>
+    <button data-s="1" class="on" title="Normal (1)">1×</button>
+    <button data-s="2" title="Fast (2)">2×</button>
+    <button data-s="3" title="Ultra (3)">3×</button>
+  </div>
+  <div id="tspacer"></div>
+  <button class="tbtn" id="btnLive">🙂 Live</button>
+  <button class="tbtn" id="btnBuild">🔨 Build</button>
+  <button class="tbtn" id="btnBuy">🛋️ Buy</button>
+  <button class="tbtn" id="btnWalls" title="Toggle wall height (W)">🧱</button>
+  <button class="tbtn" id="btnSave" title="Save">💾</button>
+  <button class="tbtn" id="btnHelp" title="Help (H)">？</button>
+</div>
+
+<div id="famstrip"></div>
+
+<!-- ============ SIM PANEL ============ -->
+<div id="simpanel">
+  <h3 id="spName">—</h3>
+  <div class="sub" id="spSub"></div>
+  <div class="mood" id="spMood"><span class="em">🙂</span><span id="spMoodT">Fine</span></div>
+  <div id="spNeeds"></div>
+  <div id="queue"></div>
+</div>
+
+<!-- ============ RIGHT DOCK ============ -->
+<div id="dock">
+  <div id="docktabs">
+    <button data-t="skills" class="on">Skills</button>
+    <button data-t="career">Career</button>
+    <button data-t="social">Social</button>
+    <button data-t="asp">Goals</button>
+    <button data-t="diary">Diary</button>
+  </div>
+  <div id="dockbody"></div>
+</div>
+
+<!-- ============ BOTTOM BAR ============ -->
+<div id="bottombar">
+  <div id="catbar"></div>
+  <div id="palette"></div>
+  <div id="livehint" class="hidden"></div>
+</div>
+
+<div id="ctx" class="hidden"></div>
+<div id="toasts"></div>
+
+<!-- ============ CAS OVERLAY ============ -->
+<div id="casOverlay" class="overlay hidden">
+  <div class="sheet">
+    <h2>🏡 Your Household</h2>
+    <div class="lead">Create up to 4 people to move into <b>12 Willow Lane</b>. Traits shape what they <i>want</i> to do — the game is more interesting when they disagree.</div>
+    <div id="roster" class="roster"></div>
+    <div id="casEditor" class="hidden">
+      <div class="cas">
+        <div id="casPreview"><canvas id="casCv" width="150" height="190"></canvas></div>
+        <div>
+          <div class="fgrp"><label>Name</label><input type="text" id="casName" maxlength="22" placeholder="Name"></div>
+          <div class="fgrp"><label>Build</label><div class="opts" id="casShape"></div></div>
+          <div class="fgrp"><label>Skin</label><div class="swatches" id="casSkin"></div></div>
+          <div class="fgrp"><label>Hair</label><div class="opts" id="casHair"></div><div class="swatches" id="casHairC" style="margin-top:5px"></div></div>
+          <div class="fgrp"><label>Top</label><div class="swatches" id="casTop"></div></div>
+          <div class="fgrp"><label>Bottoms</label><div class="swatches" id="casBot"></div></div>
+          <div class="fgrp"><label>Traits — pick 3 <span id="casTraitN" style="color:var(--accent)"></span></label><div class="opts" id="casTraits"></div></div>
+          <div class="fgrp"><label>Aspiration</label><div class="opts" id="casAsp"></div></div>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="btn" id="casRandom">🎲 Randomise</button>
+        <button class="btn" id="casCancel">Cancel</button>
+        <button class="btn pri" id="casDone">Add to household</button>
+      </div>
+    </div>
+    <div class="btnrow" id="casMain">
+      <button class="btn" id="casQuick">⚡ Surprise me</button>
+      <button class="btn pri" id="casStart" disabled>Move in →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ HELP OVERLAY ============ -->
+<div id="helpOverlay" class="overlay hidden">
+  <div class="sheet" style="max-width:620px">
+    <h2>How to play Hearthside</h2>
+    <div class="lead">A tiny life sim. Build a home, fill it with things, then watch people try to have a life in it.</div>
+    <div class="help">
+      <h4>The loop</h4>
+      <ul>
+        <li>Your people have six <b>needs</b> that drain constantly. Objects satisfy them.</li>
+        <li>Left unattended, they <b>act on their own</b> — every object advertises what it offers, and each person picks what they want most. Their <b>traits</b> change what they want.</li>
+        <li>Click an object or person to <b>queue an action</b> yourself. Your orders always come first.</li>
+        <li>Work earns money. Money buys objects. Better objects free up time for <b>skills</b>, <b>friends</b> and <b>goals</b>.</li>
+      </ul>
+      <h4>Controls</h4>
+      <ul>
+        <li><b>Drag</b> to pan · <b>scroll / pinch</b> to zoom · click a person to select them</li>
+        <li><b>Click any object or person</b> → a menu of things your selected person can do</li>
+        <li><kbd>Space</kbd> pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> speed · <kbd>Tab</kbd> next person</li>
+        <li><kbd>B</kbd> build mode · <kbd>N</kbd> buy mode · <kbd>L</kbd> live mode · <kbd>W</kbd> wall height · <kbd>Esc</kbd> cancel</li>
+        <li><kbd>R</kbd> rotate the object you're placing · <kbd>X</kbd> demolish tool</li>
+      </ul>
+      <h4>The neighbourhood</h4>
+      <ul>
+        <li>Willow Lane is <b>fully walkable</b>. Your people can stroll to the park, the café, the gym — or to a neighbour's front door.</li>
+        <li>Neighbours are real: they have their own needs, traits, jobs and opinions of you.</li>
+        <li>Work happens inside the four <b>workplaces</b> on the lane. Send someone to work on time and in a good mood and they'll get promoted.</li>
+      </ul>
+      <h4>Build &amp; Buy</h4>
+      <ul>
+        <li>You can only build on <b>your own lot</b> (the one with the glowing edge).</li>
+        <li>In Build mode, <b>drag</b> to draw walls and floors. Doors and windows go <i>onto</i> existing walls.</li>
+        <li>Walls near the camera are cut down so you can see in. Press <kbd>W</kbd> to raise them.</li>
+        <li>Nice furniture raises a room's <b>decor score</b>, which puts everyone in a better mood.</li>
+      </ul>
+    </div>
+    <div class="btnrow"><button class="btn pri" id="helpClose">Got it</button></div>
+  </div>
+</div>
+<script>
+"use strict";
+/* =====================================================================
+   HEARTHSIDE — a compact isometric life sim
+   Single file, no dependencies, everything drawn procedurally on canvas.
+   ===================================================================== */
+
+/* ---------------- world constants ---------------- */
+const GW = 70, GH = 46;          // neighbourhood grid (one contiguous walkable map)
+const TW = 64, TH = 32;          // iso tile diamond size
+const WALL_H = 46, CUT_H = 15;   // full wall height vs cut-away height
+
+const T = { GRASS:0, ROAD:1, PAVE:2, DIRT:3, WATER:4 };
+const W_NONE=0, W_WALL=1, W_DOOR=2, W_WIN=3, W_ARCH=4;
+
+const NEEDS = ["hunger","energy","bladder","hygiene","fun","social"];
+const NEED_INFO = {
+  hunger:{n:"Hunger", em:"🍽️", decay:11.5},
+  energy:{n:"Energy", em:"⚡", decay:6.4},
+  bladder:{n:"Bladder",em:"🚽", decay:10.2},
+  hygiene:{n:"Hygiene",em:"🧼", decay:7.6},
+  fun:{n:"Fun",       em:"🎉", decay:9.5},
+  social:{n:"Social", em:"💬", decay:5.6}
+};
+
+/* ---------------- emotions ---------------- */
+const EMO = {
+  fine:        {n:"Fine",          em:"🙂", c:"#a8b8c8"},
+  happy:       {n:"Happy",         em:"😄", c:"#7ee6a0"},
+  confident:   {n:"Confident",     em:"😎", c:"#7fc4ff"},
+  energized:   {n:"Energised",     em:"⚡", c:"#ffe066"},
+  focused:     {n:"Focused",       em:"🎯", c:"#8fd4ff"},
+  inspired:    {n:"Inspired",      em:"🎨", c:"#d9a6ff"},
+  flirty:      {n:"Flirty",        em:"😘", c:"#ff9ecb"},
+  playful:     {n:"Playful",       em:"😁", c:"#ffc978"},
+  sad:         {n:"Sad",           em:"😢", c:"#8fa8d8"},
+  angry:       {n:"Angry",         em:"😠", c:"#ff8360"},
+  tense:       {n:"Tense",         em:"😰", c:"#c9a0ff"},
+  bored:       {n:"Bored",         em:"🥱", c:"#9aa0aa"},
+  uncomfortable:{n:"Uncomfortable",em:"😖", c:"#ffa07a"}
+};
+const NEGATIVE_EMO = {sad:1,angry:1,tense:1,bored:1,uncomfortable:1};
+
+/* ---------------- traits ----------------
+   w:      multiplies how loudly a motive advertises to this sim
+   decay:  multiplies that need's decay rate
+   skill:  skill-gain multiplier
+   tag:    interaction-tag preference multipliers (the real personality knob)
+*/
+const TRAITS = {
+  cheerful:   {n:"Cheerful",     em:"😄", d:"Drifts happy for no reason at all.",         mood:{happy:2}},
+  gloomy:     {n:"Gloomy",       em:"🌧️", d:"Prone to the blues — but it feeds the art.", mood:{sad:2}, skill:{painting:1.4}},
+  active:     {n:"Active",       em:"🏃", d:"Restless. Loves to move, hates sitting still.", decay:{energy:0.82}, tag:{fitness:2.2, screen:0.6}},
+  lazy:       {n:"Lazy",         em:"😴", d:"A sofa is a personality.",                   decay:{energy:0.8}, tag:{screen:1.9, fitness:0.25, chore:0.4}},
+  glutton:    {n:"Glutton",      em:"🍔", d:"Eats for sport.",                            decay:{hunger:1.35}, tag:{food:2.0}},
+  neat:       {n:"Neat",         em:"🧽", d:"Cannot relax in a messy room.",              w:{hygiene:1.4}, tag:{chore:2.4}, decorSens:1.8},
+  slob:       {n:"Slob",         em:"🧦", d:"Filth is simply not a problem.",             w:{hygiene:0.55}, tag:{chore:0.15}, decorSens:0.35},
+  bookworm:   {n:"Bookworm",     em:"📚", d:"Would rather be reading.",                   tag:{read:2.4}, skill:{logic:1.3}},
+  outgoing:   {n:"Outgoing",     em:"🗣️", d:"Withers without company.",                   decay:{social:1.5}, w:{social:1.5}, skill:{charisma:1.35}},
+  loner:      {n:"Loner",        em:"🧘", d:"Perfectly fine on their own, thanks.",       decay:{social:0.42}, w:{social:0.5}},
+  creative:   {n:"Creative",     em:"🎨", d:"Needs to make things or goes spare.",        tag:{create:2.3}, skill:{painting:1.4, guitar:1.4}},
+  genius:     {n:"Genius",       em:"🧠", d:"Finds a puzzle more fun than a party.",      tag:{think:2.2}, skill:{logic:1.5}},
+  foodie:     {n:"Foodie",       em:"👩‍🍳", d:"Cooks properly, even at 2am.",              tag:{cook:2.0}, skill:{cooking:1.5}},
+  romantic:   {n:"Romantic",     em:"💕", d:"Runs on affection.",                         social:{romance:1.45}},
+  hothead:    {n:"Hot-headed",   em:"🔥", d:"Short fuse, loud opinions.",                 social:{mean:1.6}, mood:{angry:1}},
+  goofball:   {n:"Goofball",     em:"🤡", d:"Turns everything into a bit.",               social:{funny:1.6}, w:{fun:1.3}},
+  ambitious:  {n:"Ambitious",    em:"📈", d:"Keeps score, and intends to win.",           work:1.3},
+  selfassured:{n:"Self-assured", em:"😎", d:"Bad days bounce off.",                        mood:{confident:2}, resist:0.55}
+};
+const TRAIT_KEYS = Object.keys(TRAITS);
+
+/* reward traits (earned from aspirations, not pickable in CAS) */
+const REWARD_TRAITS = {
+  quicklearner:{n:"Quick Learner", em:"🎓", d:"Picks up skills fast.", skill:{_all:1.4}},
+  gregarious:  {n:"Gregarious",    em:"🫂", d:"Friendships come easily.", social:{friend:1.5}},
+  frugal:      {n:"Frugal",        em:"💰", d:"Bills cost 40% less.", bills:0.6},
+  ironstomach: {n:"Iron Stomach",  em:"🍳", d:"Never hungry for long.", decay:{hunger:0.6}},
+  beloved:     {n:"Beloved",       em:"💞", d:"Romance never fades.", social:{romance:1.6}},
+  workaholic:  {n:"Workaholic",    em:"🏆", d:"Thrives at work.", work:1.6}
+};
+function traitDef(k){ return TRAITS[k] || REWARD_TRAITS[k] || null; }
+
+/* ---------------- skills ---------------- */
+const SKILLS = {
+  cooking:  {n:"Cooking",   em:"🍳"},
+  charisma: {n:"Charisma",  em:"💬"},
+  logic:    {n:"Logic",     em:"♟️"},
+  fitness:  {n:"Fitness",   em:"💪"},
+  painting: {n:"Painting",  em:"🎨"},
+  guitar:   {n:"Guitar",    em:"🎸"},
+  handiness:{n:"Handiness", em:"🔧"}
+};
+const SKILL_KEYS = Object.keys(SKILLS);
+function xpForLevel(l){ return Math.round(60 * Math.pow(1.55, l)); }  // xp to go l -> l+1
+
+/* ---------------- careers ---------------- */
+const CAREERS = {
+  business:{n:"Business", em:"💼", place:"tower",  skills:["charisma","logic"],
+    start:9, end:17, days:[1,2,3,4,5],
+    levels:[["Mailroom Clerk",90],["Office Assistant",130],["Junior Analyst",190],["Account Manager",270],
+            ["Regional Lead",380],["Vice President",520],["Board Member",720],["Chief Executive",1050]]},
+  medical:{n:"Medicine", em:"🩺", place:"hospital", skills:["logic","fitness"],
+    start:8, end:16, days:[1,2,3,4,5],
+    levels:[["Ward Porter",95],["Care Assistant",140],["Practice Nurse",205],["Junior Doctor",300],
+            ["Registrar",420],["Consultant",580],["Head of Ward",790],["Chief of Staff",1120]]},
+  culinary:{n:"Culinary", em:"🍳", place:"cafe", skills:["cooking","charisma"],
+    start:11, end:19, days:[2,3,4,5,6],
+    levels:[["Dishwasher",80],["Prep Cook",120],["Line Cook",175],["Sous Chef",255],
+            ["Head Chef",360],["Restaurateur",495],["Celebrity Chef",690],["Culinary Legend",980]]},
+  athletic:{n:"Athletics", em:"🏅", place:"gym", skills:["fitness","charisma"],
+    start:7, end:14, days:[1,2,3,4,5],
+    levels:[["Towel Folder",85],["Gym Assistant",125],["Personal Trainer",185],["Team Scout",265],
+            ["Assistant Coach",375],["Head Coach",515],["Pro Athlete",715],["Hall of Famer",1020]]}
+};
+const CAREER_KEYS = Object.keys(CAREERS);
+
+/* ---------------- aspirations ---------------- */
+const ASPIRATIONS = {
+  renaissance:{n:"Renaissance Soul", em:"🎓", d:"Be good at a bit of everything.",
+    reward:"quicklearner",
+    steps:[{t:"Reach level 3 in any skill",    f:s=>maxSkill(s)>=3},
+           {t:"Reach level 6 in any skill",    f:s=>maxSkill(s)>=6},
+           {t:"Reach level 4 in three skills", f:s=>SKILL_KEYS.filter(k=>s.skills[k].lv>=4).length>=3}]},
+  friendly:{n:"Friend of the World", em:"🫂", d:"Know everyone on the lane.",
+    reward:"gregarious",
+    steps:[{t:"Make 2 friends",       f:s=>friendCount(s,30)>=2},
+           {t:"Make a good friend",   f:s=>friendCount(s,65)>=1},
+           {t:"Make 5 friends",       f:s=>friendCount(s,30)>=5}]},
+  wealth:{n:"Fabulously Wealthy", em:"💰", d:"Money, obviously.",
+    reward:"frugal",
+    steps:[{t:"Household worth §4,000",  f:s=>householdWorth(s)>=4000},
+           {t:"Household worth §12,000", f:s=>householdWorth(s)>=12000},
+           {t:"Household worth §30,000", f:s=>householdWorth(s)>=30000}]},
+  chef:{n:"Master of the Kitchen", em:"🍳", d:"Feed people properly.",
+    reward:"ironstomach",
+    steps:[{t:"Reach Cooking level 3", f:s=>s.skills.cooking.lv>=3},
+           {t:"Cook 12 meals",         f:s=>(s.stats.meals||0)>=12},
+           {t:"Reach Cooking level 7", f:s=>s.skills.cooking.lv>=7}]},
+  soulmate:{n:"Soulmate", em:"💞", d:"Find the one.",
+    reward:"beloved",
+    steps:[{t:"Reach romance 35 with someone", f:s=>bestRomance(s)>=35},
+           {t:"Reach romance 65 with someone", f:s=>bestRomance(s)>=65},
+           {t:"Reach romance 90 with someone", f:s=>bestRomance(s)>=90}]},
+  ladder:{n:"Top of the Ladder", em:"🏆", d:"Climb, and keep climbing.",
+    reward:"workaholic",
+    steps:[{t:"Reach career level 3", f:s=>s.career && s.career.lv>=3},
+           {t:"Reach career level 5", f:s=>s.career && s.career.lv>=5},
+           {t:"Reach career level 8", f:s=>s.career && s.career.lv>=8}]}
+};
+const ASP_KEYS = Object.keys(ASPIRATIONS);
+
+/* ---------------- look tables ---------------- */
+const SKIN    = ["#f6dcc4","#ecc5a0","#d9a878","#b9814f","#8d5a34","#65401f","#452a14"];
+const HAIRC   = ["#2b2119","#4a3222","#7a4a22","#b8762f","#d9b36a","#f0e3c0","#8a8a92","#e8e8ee","#b04a6a","#4a6ab0"];
+const CLOTH   = ["#c8455a","#d97a2b","#e0b93a","#5aa84e","#2f8f8a","#3a6fc0","#6b46b8","#b04a92","#3c3c48","#e8e4dc","#7a5c3a","#2a4e6e"];
+const HAIRSTYLE = ["short","bob","long","bun","buzz","curly","ponytail","bald"];
+const SHAPES  = ["slight","average","sturdy"];
+
+const FIRST_NAMES = ["Mira","Dev","Rosa","Otis","Nell","Kwame","Sunni","Bram","Ines","Tobi","Hattie","Cass","Lior","Peggy","Yusuf","Wren","Milo","Freya","Ari","Sol","Juno","Bex","Rafa","Ida","Noor","Gus","Zadie","Emil","Thea","Ravi","Bonnie","Oskar"];
+const LAST_NAMES  = ["Ashby","Okonkwo","Bell","Varga","Nakamura","Ferreira","Quill","Mbeki","Holloway","Deen","Strand","Rosales","Whitlock","Amari","Fenwick","Novak","Solberg","Bright","Kadir","Marlowe"];
+
+/* ---------------- tiny helpers ---------------- */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const rint=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const idx=(x,y)=>y*GW+x;
+const inB=(x,y)=>x>=0&&y>=0&&x<GW&&y<GH;
+const money=n=>"§"+Math.round(n).toLocaleString("en-GB");
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function shade(hex,f){
+  const n=parseInt(hex.slice(1),16);
+  const r=clamp(Math.round(((n>>16)&255)*f),0,255),
+        g=clamp(Math.round(((n>>8)&255)*f),0,255),
+        b=clamp(Math.round((n&255)*f),0,255);
+  return "#"+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1);
+}
+function mix(h1,h2,t){
+  const a=parseInt(h1.slice(1),16), b=parseInt(h2.slice(1),16);
+  const r=Math.round(lerp((a>>16)&255,(b>>16)&255,t)),
+        g=Math.round(lerp((a>>8)&255,(b>>8)&255,t)),
+        bl=Math.round(lerp(a&255,b&255,t));
+  return "#"+((1<<24)|(r<<16)|(g<<8)|bl).toString(16).slice(1);
+}
+const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const DAYS_S=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+/* =====================================================================
+   ISOMETRIC DRAWING PRIMITIVES
+   All world geometry is built from these three calls, so every object in
+   the catalogue is a few lines of code rather than an art asset.
+   ===================================================================== */
+let cv, ctx, camX=0, camY=0, zoom=1;
+
+function iso(gx,gy,z){
+  return { x:(gx-gy)*(TW/2)*zoom + camX,
+           y:(gx+gy)*(TH/2)*zoom - (z||0)*zoom + camY };
+}
+function screenToGrid(sx,sy){
+  const a=(sx-camX)/(TW/2*zoom), b=(sy-camY)/(TH/2*zoom);
+  return { x:(b+a)/2, y:(b-a)/2 };
+}
+function quad(p1,p2,p3,p4,col){
+  ctx.fillStyle=col; ctx.beginPath();
+  ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.lineTo(p3.x,p3.y); ctx.lineTo(p4.x,p4.y);
+  ctx.closePath(); ctx.fill();
+}
+/* flat top face of a grid rect at height z */
+function flat(x0,y0,x1,y1,z,col){
+  quad(iso(x0,y0,z),iso(x1,y0,z),iso(x1,y1,z),iso(x0,y1,z),col);
+}
+/* a box: grid rect extruded from z0 to z1, auto-shaded on its two visible sides */
+function pr(x0,y0,x1,y1,z0,z1,col){
+  const B=iso(x1,y0,z1),C=iso(x1,y1,z1),D=iso(x0,y1,z1),A=iso(x0,y0,z1);
+  const Bb=iso(x1,y0,z0),Cb=iso(x1,y1,z0),Db=iso(x0,y1,z0);
+  quad(B,C,Cb,Bb, shade(col,.74));
+  quad(D,C,Cb,Db, shade(col,.55));
+  quad(A,B,C,D, col);
+}
+/* an upright panel standing on the x-axis edge (used for backrests, screens, doors) */
+function panelX(x0,x1,y,z0,z1,col){
+  quad(iso(x0,y,z1),iso(x1,y,z1),iso(x1,y,z0),iso(x0,y,z0), col);
+}
+function panelY(y0,y1,x,z0,z1,col){
+  quad(iso(x,y0,z1),iso(x,y1,z1),iso(x,y1,z0),iso(x,y0,z0), col);
+}
+/* a cylinder-ish upright (legs, poles, trunks) */
+function post(gx,gy,r,z0,z1,col){ pr(gx-r,gy-r,gx+r,gy+r,z0,z1,col); }
+/* emoji / glyph floating at a world point */
+function glyph(gx,gy,z,txt,size){
+  const p=iso(gx,gy,z);
+  ctx.font=Math.round(size*zoom)+"px serif";
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(txt,p.x,p.y);
+}
+
+/* footprint helpers — odd rotations swap width and depth */
+function ow(o){ const d=CAT[o.key]; const w=o.bw||d.w,h=o.bh||d.h; return (o.dir&1)? h : w; }
+function oh(o){ const d=CAT[o.key]; const w=o.bw||d.w,h=o.bh||d.h; return (o.dir&1)? w : h; }
+/* which edge of the footprint is the "back" of the object, given its facing */
+function backEdge(o){ return o.dir; } // 0:north edge 1:east 2:south 3:west
+
+/* =====================================================================
+   OBJECT CATALOGUE
+   Every entry is pure data + a draw function. `ads` is what the object
+   shouts into the world; the autonomy AI scores those shouts.
+   ===================================================================== */
+const CAT = {};
+function def(key,o){ o.key=key; o.w=o.w||1; o.h=o.h||1; o.decor=o.decor||0; o.acts=o.acts||[]; CAT[key]=o; return o; }
+
+/* ---- helper: standard "use this alone" action ---- */
+function act(id,label,em,dur,eff,extra){
+  return Object.assign({id,label,em,dur,eff},extra||{});
+}
+
+/* ============ SLEEPING ============ */
+def("cot",{n:"Camp Cot",cat:"sleep",cost:170,w:1,h:2,on:true,decor:-1,
+  acts:[act("sleep","Sleep","😴",420,{energy:82,hygiene:-10},{tags:["rest"],sleep:true,sleepAd:true}),
+        act("nap","Nap","🥱",90,{energy:26},{tags:["rest"],sleep:true,sleepAd:true})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.15,y+.1,x+w-.15,y+h-.1,4,13,"#8c8378");
+    pr(x+.18,y+.15,x+w-.18,y+h-.45,13,17,"#b9b2a6");
+    pr(x+.2,y+h-.45,x+w-.2,y+h-.15,13,20,"#cfc8bb");}});
+
+def("bed1",{n:"Single Bed",cat:"sleep",cost:430,w:1,h:2,on:true,decor:2,
+  acts:[act("sleep","Sleep","😴",420,{energy:100},{tags:["rest"],sleep:true,sleepAd:true}),
+        act("nap","Nap","🥱",90,{energy:34},{tags:["rest"],sleep:true,sleepAd:true})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.08,y+.05,x+w-.08,y+h-.05,0,10,"#6b4a33");
+    pr(x+.1,y+.08,x+w-.1,y+h-.5,10,17,"#e6e0d4");
+    pr(x+.12,y+h-.5,x+w-.12,y+h-.1,10,21,"#7fa9c8");
+    panelX(x+.08,x+w-.08,y+.05,10,30,"#5c3f2c");}});
+
+def("bed2",{n:"Double Bed",cat:"sleep",cost:980,w:2,h:2,on:true,decor:5,
+  acts:[act("sleep","Sleep","😴",420,{energy:100,fun:6},{tags:["rest"],sleep:true,sleepAd:true}),
+        act("nap","Nap","🥱",90,{energy:38},{tags:["rest"],sleep:true,sleepAd:true}),
+        act("lounge","Lounge in bed","📖",70,{fun:22,energy:10},{tags:["rest"]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.06,y+.05,x+w-.06,y+h-.05,0,11,"#5a3f2b");
+    pr(x+.09,y+.08,x+w-.09,y+h-.5,11,19,"#f1ece0");
+    pr(x+.11,y+h-.5,x+w-.11,y+h-.1,11,24,"#9a6fa8");
+    panelX(x+.06,x+w-.06,y+.05,11,36,"#4a3222");}});
+
+/* ============ SEATING ============ */
+def("stool",{n:"Stool",cat:"seat",cost:40,on:true,seat:true,
+  acts:[act("sit","Sit","🪑",45,{energy:6,fun:3},{tags:["rest"]})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x-.22,y-.22,.04,0,17,"#6b5236"); post(x+.22,y-.22,.04,0,17,"#6b5236");
+    post(x-.22,y+.22,.04,0,17,"#6b5236"); post(x+.22,y+.22,.04,0,17,"#6b5236");
+    pr(x-.3,y-.3,x+.3,y+.3,17,21,"#8a6a44");}});
+
+def("chair",{n:"Dining Chair",cat:"seat",cost:65,on:true,seat:true,decor:1,
+  acts:[act("sit","Sit","🪑",45,{energy:8,fun:3},{tags:["rest"]})],
+  draw(o){const x=o.x+.5,y=o.y+.5,d=o.dir;
+    post(x-.2,y-.2,.04,0,17,"#6b5236"); post(x+.2,y-.2,.04,0,17,"#6b5236");
+    post(x-.2,y+.2,.04,0,17,"#6b5236"); post(x+.2,y+.2,.04,0,17,"#6b5236");
+    pr(x-.28,y-.28,x+.28,y+.28,17,21,"#9a7a52");
+    if(d===0) panelX(x-.28,x+.28,y-.28,21,40,"#8a6a44");
+    else if(d===2) panelX(x-.28,x+.28,y+.28,21,40,"#8a6a44");
+    else if(d===1) panelY(y-.28,y+.28,x+.28,21,40,"#8a6a44");
+    else panelY(y-.28,y+.28,x-.28,21,40,"#8a6a44");}});
+
+def("armchair",{n:"Armchair",cat:"seat",cost:245,on:true,seat:true,decor:3,
+  acts:[act("sit","Relax","🛋️",60,{energy:14,fun:9},{tags:["rest"]})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.1,y+.1,x+.9,y+.9,0,14,"#4b5f7a");
+    pr(x+.16,y+.16,x+.84,y+.84,14,19,"#6d86a6");
+    pr(x+.1,y+.1,x+.9,y+.26,14,30,"#41556f");
+    pr(x+.1,y+.1,x+.26,y+.9,14,26,"#41556f");
+    pr(x+.74,y+.1,x+.9,y+.9,14,26,"#41556f");}});
+
+def("sofa",{n:"Sofa",cat:"seat",cost:500,w:2,h:1,on:true,seat:true,decor:5,
+  acts:[act("sit","Sit","🛋️",60,{energy:16,fun:11},{tags:["rest"]}),
+        act("nap","Nap on sofa","😴",120,{energy:44},{tags:["rest"],sleep:true,sleepAd:true})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.08,y+.12,x+w-.08,y+h-.12,0,15,"#7a4a52");
+    pr(x+.14,y+.2,x+w-.14,y+h-.18,15,20,"#a06a72");
+    pr(x+.08,y+.12,x+w-.08,y+.3,15,33,"#6d3f47");}});
+
+def("chesterfield",{n:"Chesterfield",cat:"seat",cost:1450,w:2,h:1,on:true,seat:true,decor:12,
+  acts:[act("sit","Sit in style","🛋️",60,{energy:22,fun:17},{tags:["rest"]}),
+        act("nap","Nap","😴",120,{energy:56},{tags:["rest"],sleep:true,sleepAd:true})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.06,y+.1,x+w-.06,y+h-.1,0,17,"#5c2f38");
+    pr(x+.12,y+.18,x+w-.12,y+h-.16,17,23,"#8a4a56");
+    pr(x+.06,y+.1,x+w-.06,y+.3,17,39,"#4e2831");
+    pr(x+.06,y+.1,x+.2,y+h-.1,17,31,"#4e2831");
+    pr(x+w-.2,y+.1,x+w-.06,y+h-.1,17,31,"#4e2831");}});
+
+def("bench",{n:"Park Bench",cat:"outdoor",cost:160,w:2,h:1,on:true,seat:true,decor:3,
+  acts:[act("sit","Sit a while","🌤️",60,{energy:11,fun:9,social:4},{tags:["rest","outside"]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    post(x+.15,y+.3,.05,0,15,"#4a4a52"); post(x+w-.15,y+.3,.05,0,15,"#4a4a52");
+    pr(x+.08,y+.2,x+w-.08,y+h-.2,15,19,"#7a5a34");
+    pr(x+.08,y+.2,x+w-.08,y+.32,19,36,"#6a4c2c");}});
+
+/* ============ KITCHEN ============ */
+def("fridge",{n:"Cooler Fridge",cat:"kitchen",cost:620,decor:1,breaks:.7,
+  acts:[act("snack","Grab a snack","🥪",18,{hunger:34},{tags:["food"]}),
+        act("cook","Cook a meal","🍳",60,{},{tags:["food","cook"],skill:"cooking",xp:26,makesMeal:1,ads:{hunger:46,fun:6}})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.14,y+.14,x+.86,y+.86,0,58,"#cfd6dc");
+    pr(x+.16,y+.1,x+.84,y+.16,20,52,"#aab4bd");
+    pr(x+.16,y+.1,x+.84,y+.16,8,18,"#aab4bd");}});
+
+def("fridge2",{n:"Frost Palace",cat:"kitchen",cost:1700,decor:5,breaks:.35,
+  acts:[act("snack","Grab a snack","🥪",16,{hunger:48},{tags:["food"]}),
+        act("cook","Cook a meal","🍳",55,{},{tags:["food","cook"],skill:"cooking",xp:34,makesMeal:2,ads:{hunger:56,fun:8}})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.12,y+.12,x+.88,y+.88,0,66,"#6e7a86");
+    pr(x+.14,y+.08,x+.86,y+.13,22,60,"#98a4b0");
+    pr(x+.14,y+.08,x+.86,y+.13,6,20,"#98a4b0");
+    pr(x+.3,y+.06,x+.7,y+.09,38,46,"#e8f2ff");}});
+
+def("stove",{n:"Hob & Oven",cat:"kitchen",cost:740,decor:1,breaks:1.3,
+  acts:[act("cook","Cook a meal","🍳",55,{},{tags:["food","cook"],skill:"cooking",xp:30,makesMeal:2,needFridge:true,ads:{hunger:58,fun:8}}),
+        act("feast","Cook a feast","🍲",110,{},{tags:["food","cook"],skill:"cooking",xp:70,makesMeal:5,needFridge:true,minSkill:4,ads:{hunger:72,fun:16,social:14}})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.12,y+.12,x+.88,y+.88,0,30,"#5a5f66");
+    pr(x+.1,y+.1,x+.9,y+.9,30,34,"#2f3338");
+    flat(x+.2,y+.22,x+.44,y+.46,34.4,"#15181b"); flat(x+.56,y+.22,x+.8,y+.46,34.4,"#15181b");
+    flat(x+.2,y+.56,x+.44,y+.8,34.4,"#15181b"); flat(x+.56,y+.56,x+.8,y+.8,34.4,"#15181b");}});
+
+def("micro",{n:"Microwave",cat:"kitchen",cost:310,surfaceTop:true,
+  acts:[act("heat","Heat something up","🍜",12,{hunger:30},{tags:["food"]})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.2,y+.2,x+.8,y+.8,0,26,"#7a6a5a");
+    pr(x+.24,y+.24,x+.76,y+.76,26,44,"#3a3f45");
+    panelX(x+.28,x+.6,y+.24,30,40,"#1b2b33");}});
+
+def("counter",{n:"Counter",cat:"kitchen",cost:240,surface:true,decor:1,
+  acts:[],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.05,y+.05,x+w-.05,y+h-.05,0,32,"#9a7d5c");
+    pr(x,y,x+w,y+h,32,36,"#ded6c6");}});
+
+def("sink",{n:"Kitchen Sink",cat:"kitchen",cost:300,decor:1,breaks:.6,
+  acts:[act("wash","Wash hands","🚰",8,{hygiene:16},{tags:["clean"]})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.05,y+.05,x+.95,y+.95,0,32,"#9a7d5c");
+    pr(x,y,x+1,y+1,32,36,"#ded6c6");
+    flat(x+.25,y+.25,x+.75,y+.75,36.2,"#9aa6ae");
+    post(x+.5,y+.2,.035,36,50,"#b8c2c8");}});
+
+def("coffee",{n:"Coffee Maker",cat:"kitchen",cost:470,
+  acts:[act("brew","Make coffee","☕",11,{energy:32,fun:6},{tags:["food"],moodlet:["caffeine","Caffeinated","energized",2,240]})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.28,y+.28,x+.72,y+.72,0,10,"#3a3f45");
+    pr(x+.3,y+.3,x+.7,y+.5,10,34,"#5a6068");
+    pr(x+.34,y+.56,x+.66,y+.72,10,22,"#c8b49a");}});
+
+def("table",{n:"Small Table",cat:"kitchen",cost:190,surface:true,decor:2,
+  acts:[],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x-.3,y-.3,.04,0,28,"#6b5236"); post(x+.3,y-.3,.04,0,28,"#6b5236");
+    post(x-.3,y+.3,.04,0,28,"#6b5236"); post(x+.3,y+.3,.04,0,28,"#6b5236");
+    pr(x-.42,y-.42,x+.42,y+.42,28,32,"#a3835a");}});
+
+def("table2",{n:"Dining Table",cat:"kitchen",cost:440,w:2,h:1,surface:true,decor:5,
+  acts:[],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    post(x+.2,y+.2,.05,0,28,"#5c4228"); post(x+w-.2,y+.2,.05,0,28,"#5c4228");
+    post(x+.2,y+h-.2,.05,0,28,"#5c4228"); post(x+w-.2,y+h-.2,.05,0,28,"#5c4228");
+    pr(x+.04,y+.04,x+w-.04,y+h-.04,28,33,"#8a6a44");}});
+
+/* ============ BATHROOM ============ */
+def("toilet",{n:"Basic Loo",cat:"bath",cost:300,on:true,seat:true,breaks:1.1,
+  acts:[act("use","Use the loo","🚽",13,{bladder:100,hygiene:-4},{tags:["hygiene"],priv:true})],
+  draw(o){const x=o.x+.5,y=o.y+.5,d=o.dir;
+    pr(x-.24,y-.24,x+.24,y+.24,0,20,"#e8eef2");
+    pr(x-.28,y-.28,x+.28,y+.28,20,25,"#f4f8fa");
+    if(d===0) pr(x-.24,y-.4,x+.24,y-.22,0,44,"#e8eef2");
+    else if(d===2) pr(x-.24,y+.22,x+.24,y+.4,0,44,"#e8eef2");
+    else if(d===1) pr(x+.22,y-.24,x+.4,y+.24,0,44,"#e8eef2");
+    else pr(x-.4,y-.24,x-.22,y+.24,0,44,"#e8eef2");}});
+
+def("toilet2",{n:"Porcelain Throne",cat:"bath",cost:980,on:true,seat:true,decor:4,breaks:.3,
+  acts:[act("use","Use the loo","🚽",10,{bladder:100,fun:8},{tags:["hygiene"],priv:true})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.26,y-.26,x+.26,y+.26,0,22,"#f6fafc");
+    pr(x-.3,y-.3,x+.3,y+.3,22,28,"#ffffff");
+    pr(x-.26,y-.42,x+.26,y-.24,0,50,"#f6fafc");
+    pr(x-.2,y-.4,x+.2,y-.26,50,53,"#d9b36a");}});
+
+def("shower",{n:"Shower",cat:"bath",cost:560,on:true,breaks:1.2,
+  acts:[act("shower","Shower","🚿",22,{hygiene:100,fun:4},{tags:["hygiene","clean"],priv:true})],
+  draw(o){const x=o.x,y=o.y;
+    flat(x+.08,y+.08,x+.92,y+.92,1,"#c8d2d8");
+    panelX(x+.08,x+.92,y+.08,1,76,"#aec8d4aa");
+    panelY(y+.08,y+.92,x+.08,1,76,"#9ec0cfaa");
+    post(x+.5,y+.2,.05,66,74,"#b8c2c8");}});
+
+def("bath",{n:"Bathtub",cat:"bath",cost:920,w:2,h:1,on:true,decor:4,breaks:.8,
+  acts:[act("bathe","Take a bath","🛁",42,{hygiene:100,fun:26,energy:8},{tags:["hygiene","clean","rest"],priv:true})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.06,y+.1,x+w-.06,y+h-.1,0,26,"#f0f4f6");
+    flat(x+.16,y+.2,x+w-.16,y+h-.2,24,"#6fb8d8");}});
+
+def("basin",{n:"Basin",cat:"bath",cost:260,decor:1,breaks:.5,
+  acts:[act("wash","Wash up","🧼",9,{hygiene:26},{tags:["hygiene","clean"]}),
+        act("brush","Brush teeth","🪥",7,{hygiene:16,fun:2},{tags:["hygiene"]})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.12,y-.12,x+.12,y+.12,0,26,"#e8eef2");
+    pr(x-.28,y-.24,x+.28,y+.24,26,33,"#f4f8fa");
+    flat(x-.2,y-.16,x+.2,y+.16,32,"#c8d8e0");
+    post(x,y-.2,.03,33,45,"#b8c2c8");}});
+
+def("mirror",{n:"Mirror",cat:"bath",cost:200,decor:3,wallish:true,
+  acts:[act("psych","Psych yourself up","💪",14,{fun:10},{tags:["think"],skill:"charisma",xp:16,
+        moodlet:["pumped","Pumped up","confident",2,180]})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.3,y-.06,x+.3,y+.06,26,62,"#8a7a5a");
+    pr(x-.26,y-.02,x+.26,y+.03,29,59,"#bcd8e4");}});
+
+/* ============ FUN & SKILL ============ */
+def("tv",{n:"Boxy TV",cat:"fun",cost:440,decor:1,breaks:.9,faceOut:true,
+  acts:[act("watch","Watch telly","📺",70,{fun:44,energy:5},{tags:["screen"],group:true}),
+        act("news","Watch the news","📰",40,{fun:20},{tags:["screen"],skill:"charisma",xp:12,group:true})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.22,y-.18,x+.22,y+.18,0,16,"#3a3f45");
+    pr(x-.34,y-.16,x+.34,y+.16,16,46,"#2a2e33");
+    panelX(x-.3,x+.3,y+.16,20,43,"#1a3a4a");}});
+
+def("tv2",{n:"Wall Screen",cat:"fun",cost:1600,decor:8,breaks:.5,faceOut:true,
+  acts:[act("watch","Watch telly","📺",70,{fun:62,energy:8},{tags:["screen"],group:true}),
+        act("film","Put a film on","🎬",120,{fun:78},{tags:["screen"],group:true}),
+        act("news","Watch the news","📰",40,{fun:28},{tags:["screen"],skill:"charisma",xp:18,group:true})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.44,y-.05,x+.44,y+.05,24,64,"#15181b");
+    panelX(x-.4,x+.4,y+.05,27,61,"#1d4a63");}});
+
+def("console",{n:"Games Console",cat:"fun",cost:540,decor:1,breaks:1.1,needsTV:true,
+  acts:[act("play","Play video games","🎮",60,{fun:64},{tags:["screen","play"],group:true,
+        moodlet:["gaming","Had a great session","playful",2,150]})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.2,y-.14,x+.2,y+.14,0,9,"#25282d");
+    pr(x-.1,y-.06,x+.1,y+.06,9,11,"#4ac8e0");}});
+
+def("stereo",{n:"Stereo",cat:"fun",cost:400,decor:2,breaks:.6,
+  acts:[act("listen","Put music on","🎵",45,{fun:34},{tags:["play"],group:true}),
+        act("dance","Dance to it","💃",40,{fun:48,energy:-14,hygiene:-10},{tags:["play","fitness"],skill:"fitness",xp:14,group:true,
+        moodlet:["danced","Danced it out","energized",2,140]})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.3,y-.2,x+.3,y+.2,0,34,"#2e3238");
+    panelX(x-.26,x-.06,y+.2,6,28,"#15181b"); panelX(x+.06,x+.26,y+.2,6,28,"#15181b");}});
+
+def("computer",{n:"Computer",cat:"fun",cost:1150,decor:2,breaks:1.2,needsSurfaceUnder:true,
+  acts:[act("browse","Browse the web","🌐",50,{fun:42,social:14},{tags:["screen","think"]}),
+        act("games","Play games","🕹️",55,{fun:58},{tags:["screen","play"]}),
+        act("code","Write code","⌨️",70,{fun:8},{tags:["think"],skill:"logic",xp:46,earns:[40,120]}),
+        act("chat","Chat online","💬",40,{social:38,fun:14},{tags:["think"],skill:"charisma",xp:14})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.26,y-.02,x+.26,y+.1,32,54,"#2a2e33");
+    panelX(x-.23,x+.23,y+.1,35,51,"#2a5a72");
+    pr(x-.2,y+.16,x+.2,y+.3,32,34,"#4a4f55");}});
+
+def("bookshelf",{n:"Bookshelf",cat:"fun",cost:500,decor:5,
+  acts:[act("read","Read a book","📖",55,{fun:38,energy:6},{tags:["read","think"],skill:"logic",xp:30}),
+        act("study","Study cookery","🍳",55,{fun:12},{tags:["read"],skill:"cooking",xp:36}),
+        act("studyc","Study rhetoric","🗣️",55,{fun:12},{tags:["read"],skill:"charisma",xp:36}),
+        act("studyh","Study repairs","🔧",55,{fun:10},{tags:["read"],skill:"handiness",xp:36})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.1,y+.14,x+.9,y+.5,0,70,"#6b4a30");
+    const cs=["#b8424a","#3f74b8","#d9a83a","#4f9a58","#8a4fa8","#c86a2a"];
+    for(let s=0;s<3;s++) for(let i=0;i<5;i++)
+      pr(x+.16+i*.14,y+.16,x+.27+i*.14,y+.3,12+s*19,26+s*19,cs[(i+s*2)%6]);}});
+
+def("easel",{n:"Easel",cat:"fun",cost:380,decor:2,
+  acts:[act("paint","Paint something","🎨",85,{fun:36},{tags:["create"],skill:"painting",xp:52,earns:[30,260]}),
+        act("doodle","Doodle","✏️",35,{fun:24},{tags:["create"],skill:"painting",xp:16})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x-.2,y+.2,.035,0,50,"#8a6a44"); post(x+.2,y+.2,.035,0,50,"#8a6a44");
+    post(x,y-.22,.035,0,58,"#8a6a44");
+    pr(x-.28,y-.04,x+.28,y+.02,26,62,"#f0ead8");}});
+
+def("guitar",{n:"Guitar",cat:"fun",cost:340,decor:2,
+  acts:[act("play","Play the guitar","🎸",55,{fun:44},{tags:["create","play"],skill:"guitar",xp:48,group:true}),
+        act("busk","Busk on the lane","🎶",70,{fun:30,social:22},{tags:["create","outside"],skill:"guitar",xp:34,earns:[15,90]})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x,y,.05,0,12,"#5a4a3a");
+    pr(x-.14,y-.1,x+.14,y+.1,12,30,"#b5762f");
+    pr(x-.04,y-.03,x+.04,y+.03,30,58,"#6b4a30");}});
+
+def("chess",{n:"Chess Table",cat:"fun",cost:520,decor:4,
+  acts:[act("play","Play chess","♟️",60,{fun:36},{tags:["think"],skill:"logic",xp:44}),
+        act("vs","Play against someone","♞",70,{fun:46,social:40},{tags:["think"],skill:"logic",xp:52,withSim:true})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x,y,.07,0,26,"#4a3a2a");
+    pr(x-.34,y-.34,x+.34,y+.34,26,30,"#3a2e22");
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++) if((i+j)%2===0)
+      flat(x-.3+i*.15,y-.3+j*.15,x-.15+i*.15,y-.15+j*.15,30.3,"#e8e0cc");}});
+
+def("treadmill",{n:"Treadmill",cat:"fun",cost:940,w:1,h:2,breaks:1.4,
+  acts:[act("run","Go for a run","🏃",50,{fun:20,energy:-24,hygiene:-30},{tags:["fitness"],skill:"fitness",xp:50,
+        moodlet:["workout","Feeling the burn","energized",3,220]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.16,y+.1,x+w-.16,y+h-.3,0,14,"#2e3238");
+    flat(x+.2,y+.14,x+w-.2,y+h-.34,14.5,"#15181b");
+    pr(x+.2,y+h-.3,x+w-.2,y+h-.16,0,58,"#4a4f55");}});
+
+def("weights",{n:"Weight Bench",cat:"fun",cost:690,w:1,h:2,on:true,
+  acts:[act("lift","Lift weights","🏋️",45,{fun:16,energy:-20,hygiene:-26},{tags:["fitness"],skill:"fitness",xp:44,
+        moodlet:["workout","Feeling the burn","energized",3,220]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.34,y+.2,x+w-.34,y+h-.2,0,20,"#3a3f45");
+    pr(x+.26,y+.24,x+w-.26,y+h-.36,20,26,"#6a2e34");
+    post(x+.2,y+h-.3,.05,0,40,"#4a4f55"); post(x+w-.2,y+h-.3,.05,0,40,"#4a4f55");}});
+
+def("punchbag",{n:"Punch Bag",cat:"fun",cost:430,
+  acts:[act("hit","Work the bag","🥊",40,{fun:32,energy:-18,hygiene:-24},{tags:["fitness"],skill:"fitness",xp:40,
+        moodlet:["vented","Got it out of my system","confident",2,200], clears:["angry"]})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    flat(x-.24,y-.24,x+.24,y+.24,1,"#2e3238");
+    post(x,y,.03,62,68,"#7a7a82");
+    pr(x-.17,y-.17,x+.17,y+.17,22,62,"#8a3a34");}});
+
+def("workbench",{n:"Workbench",cat:"fun",cost:760,w:2,h:1,decor:1,
+  acts:[act("make","Make something","🔨",80,{fun:24},{tags:["create"],skill:"handiness",xp:54,earns:[35,210]}),
+        act("tinker","Tinker","🔩",45,{fun:18},{tags:["create"],skill:"handiness",xp:26})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.08,y+.12,x+w-.08,y+h-.12,0,30,"#7a5c3a");
+    pr(x+.02,y+.06,x+w-.02,y+h-.06,30,35,"#9a7c52");
+    pr(x+.2,y+.2,x+.4,y+.34,35,41,"#4a4f55");}});
+
+/* ============ DECOR ============ */
+def("plant",{n:"Potted Fern",cat:"decor",cost:70,decor:3,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.16,y-.16,x+.16,y+.16,0,14,"#a8653a");
+    for(let i=0;i<5;i++){const a=i/5*Math.PI*2;
+      post(x+Math.cos(a)*.13,y+Math.sin(a)*.13,.06,14,26+i*3,"#4f9a58");}}});
+
+def("plant2",{n:"Big Palm",cat:"decor",cost:200,decor:6,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.2,y-.2,x+.2,y+.2,0,18,"#8a5a3a");
+    post(x,y,.05,18,48,"#5c7a3a");
+    for(let i=0;i<6;i++){const a=i/6*Math.PI*2;
+      pr(x+Math.cos(a)*.1-.14,y+Math.sin(a)*.1-.14,x+Math.cos(a)*.1+.14,y+Math.sin(a)*.1+.14,46,52,"#4f9a58");}}});
+
+def("art",{n:"Framed Print",cat:"decor",cost:100,decor:4,wallish:true,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.3,y-.05,x+.3,y+.03,30,58,"#5c4228");
+    pr(x-.26,y-.02,x+.26,y+.01,33,55,"#6a8fb8");}});
+
+def("art2",{n:"Oil Painting",cat:"decor",cost:650,decor:11,wallish:true,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.38,y-.06,x+.38,y+.04,26,64,"#b08a3a");
+    pr(x-.33,y-.03,x+.33,y+.01,30,60,"#3a5c4a");
+    pr(x-.2,y-.03,x+.05,y+.005,36,52,"#c87a4a");}});
+
+def("rug",{n:"Rug",cat:"decor",cost:160,decor:4,walkable:true,
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    flat(x+.05,y+.05,x+w-.05,y+h-.05,.6,"#8a4a52");
+    flat(x+.16,y+.16,x+w-.16,y+h-.16,.7,"#b06a6a");}});
+
+def("lamp",{n:"Floor Lamp",cat:"decor",cost:140,decor:3,light:true,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.12,y-.12,x+.12,y+.12,0,4,"#4a4f55");
+    post(x,y,.025,4,52,"#9a9aa2");
+    pr(x-.18,y-.18,x+.18,y+.18,52,68,"#f0e0b0");}});
+
+def("lamp2",{n:"Table Lamp",cat:"decor",cost:80,decor:2,light:true,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x,y,.04,0,16,"#9a9aa2");
+    pr(x-.14,y-.14,x+.14,y+.14,16,28,"#f0e0b0");}});
+
+def("fireplace",{n:"Fireplace",cat:"decor",cost:1300,decor:13,light:true,
+  acts:[act("warm","Sit by the fire","🔥",50,{fun:30,energy:12},{tags:["rest"],group:true,
+        moodlet:["cosy","Cosy by the fire","happy",2,200]})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.06,y+.3,x+.94,y+.78,0,62,"#8a8078");
+    pr(x+.22,y+.24,x+.78,y+.34,4,34,"#2a2420");
+    pr(x+.3,y+.26,x+.7,y+.32,6,20,"#ff8a3a");}});
+
+def("bin",{n:"Bin",cat:"decor",cost:50,
+  acts:[act("tidy","Tidy up","🗑️",16,{fun:-4},{tags:["chore"],tidies:true})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.2,y-.2,x+.2,y+.2,0,26,"#4a5a4a");
+    pr(x-.23,y-.23,x+.23,y+.23,26,30,"#3a4a3a");}});
+
+def("dresser",{n:"Dresser",cat:"decor",cost:390,decor:3,
+  acts:[act("change","Change clothes","👗",12,{fun:6},{tags:["clean"],changes:true,
+        moodlet:["fresh","Feeling sharp","confident",2,200]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.08,y+.18,x+w-.08,y+h-.18,0,40,"#7a5c3a");
+    pr(x+.04,y+.14,x+w-.04,y+h-.14,40,44,"#9a7c52");
+    for(let i=0;i<2;i++) pr(x+.12,y+.12,x+w-.12,y+.18,8+i*16,20+i*16,"#5c4228");}});
+
+/* ============ OUTDOOR ============ */
+def("grill",{n:"BBQ Grill",cat:"outdoor",cost:520,breaks:.7,
+  acts:[act("cook","Grill something","🍖",50,{},{tags:["food","cook","outside"],skill:"cooking",xp:30,makesMeal:3,outdoors:true,ads:{hunger:60,fun:14,social:10}})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x-.2,y-.2,.035,0,26,"#4a4f55"); post(x+.2,y+.2,.035,0,26,"#4a4f55");
+    pr(x-.3,y-.24,x+.3,y+.24,26,38,"#2e3238");
+    pr(x-.3,y-.24,x+.3,y-.1,38,50,"#4a4f55");}});
+
+def("fountain",{n:"Fountain",cat:"outdoor",cost:980,w:2,h:2,decor:15,
+  acts:[act("gaze","Watch the water","⛲",40,{fun:26,energy:8},{tags:["rest","outside"],group:true,
+        moodlet:["serene","Feeling serene","happy",2,200]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.1,y+.1,x+w-.1,y+h-.1,0,14,"#9a9a92");
+    flat(x+.24,y+.24,x+w-.24,y+h-.24,13,"#4fa8c8");
+    post(x+w/2,y+h/2,.12,13,36,"#b0b0a8");
+    pr(x+w/2-.26,y+h/2-.26,x+w/2+.26,y+h/2+.26,36,40,"#c8c8c0");}});
+
+def("swing",{n:"Swing Set",cat:"outdoor",cost:340,w:2,h:1,
+  acts:[act("swing","Have a swing","🎠",40,{fun:42,energy:-8},{tags:["play","outside"],group:true})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    post(x+.14,y+.5,.05,0,60,"#b8424a"); post(x+w-.14,y+.5,.05,0,60,"#b8424a");
+    pr(x+.1,y+.44,x+w-.1,y+.56,58,62,"#b8424a");
+    pr(x+w/2-.18,y+.42,x+w/2+.18,y+.58,22,26,"#3f74b8");}});
+
+def("hedge",{n:"Hedge",cat:"outdoor",cost:55,decor:3,
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.06,y+.06,x+w-.06,y+h-.06,0,28,"#3f7a42");}});
+
+def("sapling",{n:"Young Tree",cat:"outdoor",cost:110,decor:7,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x,y,.07,0,34,"#6b4a2c");
+    pr(x-.34,y-.34,x+.34,y+.34,34,58,"#3f8a4a");
+    pr(x-.22,y-.22,x+.22,y+.22,58,70,"#4f9a58");}});
+
+/* ---- non-buyable scenery / fixtures ---- */
+def("tree",{n:"Tree",cat:"_fixed",cost:0,decor:6,
+  draw(o){const x=o.x+.5,y=o.y+.5,s=o.seed||0;
+    post(x,y,.09,0,40+s*6,"#5c4228");
+    pr(x-.42,y-.42,x+.42,y+.42,38+s*6,66+s*6,"#35803f");
+    pr(x-.28,y-.28,x+.28,y+.28,64+s*6,82+s*6,"#46974f");}});
+def("streetlamp",{n:"Street Lamp",cat:"_fixed",cost:0,light:true,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.1,y-.1,x+.1,y+.1,0,6,"#3a3f45"); post(x,y,.035,6,78,"#4a4f55");
+    pr(x-.14,y-.14,x+.14,y+.14,78,86,"#f2e2a8");}});
+def("mailbox",{n:"Post Box",cat:"_fixed",cost:0,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x,y,.05,0,28,"#6b5236"); pr(x-.18,y-.14,x+.18,y+.14,28,42,"#b8424a");}});
+def("sign",{n:"Sign",cat:"_fixed",cost:0,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x,y,.045,0,40,"#6b5236"); pr(x-.34,y-.05,x+.34,y+.05,40,58,"#8a6a44");}});
+
+/* ============ big fixed buildings (rabbit-hole workplaces) ============ */
+def("block",{n:"Building",cat:"_fixed",cost:0,
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o),c=o.col||"#8a8f98",ht=o.ht||120;
+    pr(x+.05,y+.05,x+w-.05,y+h-.05,0,ht,c);
+    // windows on the two visible faces
+    ctx.globalAlpha=.85;
+    for(let f=18;f<ht-18;f+=26){
+      for(let i=0;i<w-1;i++) quad(iso(x+.35+i,y+h-.05,f+16),iso(x+.95+i,y+h-.05,f+16),
+                                  iso(x+.95+i,y+h-.05,f),iso(x+.35+i,y+h-.05,f),"#2f4a5e");
+      for(let j=0;j<h-1;j++) quad(iso(x+w-.05,y+.35+j,f+16),iso(x+w-.05,y+.95+j,f+16),
+                                  iso(x+w-.05,y+.95+j,f),iso(x+w-.05,y+.35+j,f),"#26405a");
+    }
+    ctx.globalAlpha=1;
+    pr(x-.02,y-.02,x+w+.02,y+h+.02,ht,ht+7,shade(c,.8));}});
+
+/* =====================================================================
+   FLOOR MATERIALS + LOT LAYOUT
+   ===================================================================== */
+const FLOORS=[
+  {n:"None",c:null,cost:0},
+  {n:"Pine Boards",c:"#b98d58",cost:7},
+  {n:"Dark Oak",c:"#7d5a36",cost:9},
+  {n:"White Tile",c:"#dedad2",cost:9},
+  {n:"Chequer",c:"#e8e4dc",c2:"#33333c",cost:12},
+  {n:"Warm Carpet",c:"#9c6a72",cost:8},
+  {n:"Slate",c:"#666a72",cost:10},
+  {n:"Terracotta",c:"#b8714a",cost:10},
+  {n:"Garden Path",c:"#c9bfa8",cost:5}
+];
+
+const LOTS=[
+  {id:0,n:"12 Willow Lane",   x:5, y:5, w:15,h:13, kind:"home", owner:true},
+  {id:1,n:"14 Willow Lane",   x:22,y:5, w:15,h:13, kind:"home"},
+  {id:2,n:"16 Willow Lane",   x:39,y:5, w:15,h:13, kind:"home"},
+  {id:3,n:"Sterling Tower",   x:57,y:5, w:9, h:13, kind:"work", place:"tower"},
+  {id:4,n:"Willow Park",      x:5, y:27,w:16,h:13, kind:"park"},
+  {id:5,n:"The Copper Kettle",x:23,y:27,w:13,h:13, kind:"venue", place:"cafe"},
+  {id:6,n:"Iron Works Gym",   x:38,y:27,w:13,h:13, kind:"venue", place:"gym"},
+  {id:7,n:"Civic Hospital",   x:53,y:27,w:13,h:13, kind:"work", place:"hospital"}
+];
+const ROAD_Y0=21, ROAD_Y1=23, PAVE_N=20, PAVE_S=24;
+
+/* =====================================================================
+   GAME STATE
+   ===================================================================== */
+const G = {
+  ter:null, flr:null, wN:null, wW:null, occ:null, indoor:null, room:null, lot:null,
+  objs:[], objMap:{}, nextObj:1,
+  sims:[], nextSim:1,
+  rooms:[],
+  money:14000,
+  min: 7*60, day:0,
+  speed:1, mode:"live", sel:null,
+  diary:[], stats:{}, bills:0, billDue:7,
+  wallsUp:false, placing:null, placeDir:0, demolish:false,
+  cook:0
+};
+
+function allocWorld(){
+  G.ter=new Uint8Array(GW*GH); G.flr=new Uint8Array(GW*GH);
+  G.wN=new Uint8Array(GW*GH); G.wW=new Uint8Array(GW*GH);
+  G.occ=new Int32Array(GW*GH).fill(-1);
+  G.indoor=new Uint8Array(GW*GH); G.room=new Int16Array(GW*GH).fill(-1);
+  G.lot=new Int8Array(GW*GH).fill(-1);
+  G.objs=[]; G.objMap={}; G.nextObj=1;
+}
+
+/* ---- tile + wall accessors ----
+   A wall lives on the NORTH or WEST edge of the tile that indexes it.
+   Those are the two *back* edges in this projection, which is what makes
+   the cut-away rule in the renderer a one-liner. */
+function wallAt(x,y,d){ if(!inB(x,y)) return W_WALL; return d==="N"?G.wN[idx(x,y)]:G.wW[idx(x,y)]; }
+function putWall(x,y,d,t){ if(!inB(x,y)) return; if(d==="N") G.wN[idx(x,y)]=t; else G.wW[idx(x,y)]=t; }
+function wallH(x,y,len,t){ for(let i=0;i<len;i++) putWall(x+i,y,"N",t===undefined?W_WALL:t); }
+function wallV(x,y,len,t){ for(let j=0;j<len;j++) putWall(x,y+j,"W",t===undefined?W_WALL:t); }
+function wallRect(x,y,w,h){ wallH(x,y,w); wallH(x,y+h,w); wallV(x,y,h); wallV(x+w,y,h); }
+function fillFloor(x,y,w,h,f){ for(let j=0;j<h;j++) for(let i=0;i<w;i++) if(inB(x+i,y+j)) G.flr[idx(x+i,y+j)]=f; }
+function fillTer(x,y,w,h,t){ for(let j=0;j<h;j++) for(let i=0;i<w;i++) if(inB(x+i,y+j)) G.ter[idx(x+i,y+j)]=t; }
+
+/* ---- objects ---- */
+function objAt(x,y){ if(!inB(x,y)) return null; const id=G.occ[idx(x,y)]; return id<0?null:G.objMap[id]; }
+function addObj(key,x,y,dir,extra){
+  const d=CAT[key]; if(!d||!inB(x,y)) return null;
+  const o={id:G.nextObj++,key,x,y,dir:dir|0,wear:0,broken:false,meal:null,dirty:0};
+  if(extra) Object.assign(o,extra);
+  const w=ow(o),h=oh(o);
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++) if(!inB(x+i,y+j)) return null;
+  o.lot=G.lot[idx(x,y)];
+  G.objs.push(o); G.objMap[o.id]=o;
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++) G.occ[idx(x+i,y+j)]=o.id;
+  return o;
+}
+function delObj(o){
+  const w=ow(o),h=oh(o);
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++) if(inB(o.x+i,o.y+j)&&G.occ[idx(o.x+i,o.y+j)]===o.id) G.occ[idx(o.x+i,o.y+j)]=-1;
+  const i=G.objs.indexOf(o); if(i>=0) G.objs.splice(i,1);
+  delete G.objMap[o.id];
+}
+function objTiles(o){ const t=[],w=ow(o),h=oh(o);
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++) t.push([o.x+i,o.y+j]); return t; }
+
+/* =====================================================================
+   WORLD GENERATION — Willow Lane
+   ===================================================================== */
+function generateWorld(){
+  allocWorld();
+  // base grass
+  for(let i=0;i<GW*GH;i++) G.ter[i]=T.GRASS;
+  // the lane itself
+  fillTer(0,ROAD_Y0,GW,ROAD_Y1-ROAD_Y0+1,T.ROAD);
+  fillTer(0,PAVE_N,GW,1,T.PAVE);
+  fillTer(0,PAVE_S,GW,1,T.PAVE);
+  // lot regions
+  for(const L of LOTS)
+    for(let j=0;j<L.h;j++) for(let i=0;i<L.w;i++)
+      if(inB(L.x+i,L.y+j)) G.lot[idx(L.x+i,L.y+j)]=L.id;
+
+  buildHome(LOTS[0], PLAN_A, 0);
+  buildHome(LOTS[1], PLAN_B, 1);
+  buildHome(LOTS[2], PLAN_C, 2);
+  buildTower(LOTS[3], "#7b8ea8", 128, "🏢");
+  buildPark(LOTS[4]);
+  buildCafe(LOTS[5]);
+  buildGym(LOTS[6]);
+  buildTower(LOTS[7], "#c8d2d8", 86, "🏥");
+
+  // street furniture
+  for(let x=3;x<GW-3;x+=9){ addObj("streetlamp",x,PAVE_N,0); addObj("streetlamp",x+4,PAVE_S,0); }
+  // scenery trees on the verges
+  for(let k=0;k<90;k++){
+    const x=rint(0,GW-1), y=rint(0,GH-1);
+    if(G.lot[idx(x,y)]>=0) continue;
+    if(y>=PAVE_N-1&&y<=PAVE_S+1) continue;
+    if(G.occ[idx(x,y)]>=0) continue;
+    addObj("tree",x,y,0,{seed:rint(0,2)});
+  }
+  recomputeRooms();
+  clearDoorways();
+  for(const L of LOTS) if(L.entry && (L.house||L.kind==="venue")) healLot(L.id);
+  recomputeRooms();
+}
+
+/* Nothing may sit in a doorway. Authored plans get this wrong eventually;
+   one sweep after generation is cheaper than debugging a sealed house. */
+function clearDoorways(){
+  for(const o of G.objs.slice()){
+    if(CAT[o.key].walkable||CAT[o.key].cat==="_fixed") continue;
+    if(objTiles(o).some(t=>isDoorway(t[0],t[1]))) delObj(o);
+  }
+}
+
+/* a driveway / path from a front door down to the pavement */
+function pathToLane(x,doorY,lot){
+  const goingDown = doorY < PAVE_N;
+  const a=goingDown?doorY:PAVE_S, b=goingDown?PAVE_N:doorY;
+  for(let y=a;y<=b;y++) if(inB(x,y)&&G.ter[idx(x,y)]===T.GRASS){ G.ter[idx(x,y)]=T.PAVE; }
+}
+
+function buildTower(L,col,ht,em){
+  const bw=L.w-4, bh=L.h-6;
+  const bx=L.x+2, by=L.y+3;
+  fillTer(L.x,L.y,L.w,L.h,T.PAVE);
+  const o=addObj("block",bx,by,0,{bw,bh,col,ht,em,lotRef:L.id});
+  L.entry={x:bx+Math.floor(bw/2), y:(L.y<PAVE_N)? by+bh : by-1};
+  if(!inB(L.entry.x,L.entry.y)) L.entry={x:bx,y:by+bh};
+  addObj("sign",L.entry.x-1,L.entry.y,0);
+  pathToLane(L.entry.x, L.entry.y, L);
+  return o;
+}
+
+function buildPark(L){
+  for(let j=0;j<L.h;j++) for(let i=0;i<L.w;i++){
+    const x=L.x+i,y=L.y+j;
+    if(i===Math.floor(L.w/2)||j===Math.floor(L.h/2)) G.ter[idx(x,y)]=T.PAVE;
+  }
+  addObj("fountain",L.x+Math.floor(L.w/2)-1,L.y+Math.floor(L.h/2)-1,0);
+  addObj("bench",L.x+2,L.y+2,0); addObj("bench",L.x+L.w-4,L.y+2,2);
+  addObj("bench",L.x+2,L.y+L.h-3,0); addObj("bench",L.x+L.w-4,L.y+L.h-3,2);
+  addObj("swing",L.x+L.w-4,L.y+Math.floor(L.h/2)+2,0);
+  addObj("grill",L.x+2,L.y+Math.floor(L.h/2)+2,0);
+  addObj("table2",L.x+3,L.y+Math.floor(L.h/2)+2,0);
+  for(const p of [[1,5],[4,8],[11,4],[13,9],[7,1],[9,11]]){
+    const x=L.x+p[0],y=L.y+p[1];
+    if(G.occ[idx(x,y)]<0 && G.ter[idx(x,y)]===T.GRASS) addObj("sapling",x,y,0);
+  }
+  addObj("sign",L.x+Math.floor(L.w/2),L.y+L.h-1,0);
+  pathToLane(L.x+Math.floor(L.w/2), L.y+L.h-1, L);
+  L.entry={x:L.x+Math.floor(L.w/2), y:L.y+L.h-2};
+}
+
+function buildCafe(L){
+  const bx=L.x+2, by=L.y+2, bw=L.w-4, bh=L.h-5;
+  fillTer(L.x,L.y,L.w,L.h,T.PAVE);
+  wallRect(bx,by,bw,bh);
+  fillFloor(bx,by,bw,bh,7);
+  const dx=bx+Math.floor(bw/2);
+  putWall(dx,by+bh,"N",W_DOOR);
+  for(const wx of [bx+1,bx+bw-2]) putWall(wx,by+bh,"N",W_WIN);
+  for(let j=1;j<bh-1;j+=2){ putWall(bx,by+j,"W",W_WIN); putWall(bx+bw,by+j,"W",W_WIN); }
+  // counter + kitchen along the back
+  for(let i=0;i<bw-3;i++) addObj("counter",bx+1+i,by,0);
+  addObj("fridge2",bx+bw-2,by,0); addObj("stove",bx+bw-3,by,0);
+  addObj("coffee",bx+1,by+1,0);
+  // café tables
+  for(let j=0;j<2;j++) for(let i=0;i<2;i++){
+    const tx=bx+2+i*4, ty=by+2+j*3;
+    addObj("table",tx,ty,0); addObj("chair",tx-1,ty,1); addObj("chair",tx+1,ty,3);
+  }
+  addObj("plant2",bx+bw-2,by+bh-2,0); addObj("art2",bx+1,by,0);
+  addObj("sign",dx-1,by+bh+1,0);
+  L.entry={x:dx,y:by+bh};
+  pathToLane(dx, by+bh+1, L);
+}
+
+function buildGym(L){
+  const bx=L.x+2, by=L.y+2, bw=L.w-4, bh=L.h-5;
+  fillTer(L.x,L.y,L.w,L.h,T.PAVE);
+  wallRect(bx,by,bw,bh);
+  fillFloor(bx,by,bw,bh,6);
+  const dx=bx+Math.floor(bw/2);
+  putWall(dx,by+bh,"N",W_DOOR);
+  for(let i=1;i<bw-1;i+=2) putWall(bx+i,by,"N",W_WIN);
+  for(let j=1;j<bh-1;j+=2){ putWall(bx,by+j,"W",W_WIN); putWall(bx+bw,by+j,"W",W_WIN); }
+  addObj("treadmill",bx+1,by+1,0); addObj("treadmill",bx+2,by+1,0);
+  addObj("weights",bx+bw-2,by+1,0);
+  addObj("punchbag",bx+bw-2,by+bh-2,0);
+  addObj("punchbag",bx+bw-3,by+bh-2,0);
+  addObj("stereo",bx+1,by,0);
+  addObj("mirror",bx+4,by,0);
+  // changing room
+  wallV(bx+3,by+bh-3,3); wallH(bx,by+bh-3,3);
+  putWall(bx+3,by+bh-2,"W",W_DOOR);
+  addObj("shower",bx+1,by+bh-2,0); addObj("basin",bx+2,by+bh-1,0);
+  addObj("toilet",bx,by+bh-2,3);
+  addObj("sign",dx-1,by+bh+1,0);
+  L.entry={x:dx,y:by+bh};
+  pathToLane(dx, by+bh+1, L);
+}
+
+/* =====================================================================
+   HOUSE PLANS  (all coordinates local to the house's own origin)
+   ===================================================================== */
+const PLAN_A = {          // the starter home — deliberately sparse
+  w:9,h:7, at:[3,2], front:[6,7],
+  partV:[[6,0,3],[4,3,4]],
+  partH:[[6,3,3],[0,3,4]],
+  doors:[["W",6,1],["N",1,3],["N",6,7]],
+  wins :[["N",1,0],["N",3,0],["N",7,0],["W",0,1],["W",0,5],["W",9,1],["W",9,5],["N",2,7]],
+  floors:[[0,0,9,7,1],[0,3,4,4,5],[6,0,3,3,3]],
+  objs:[["fridge",0,0,0],["stove",1,0,0],["counter",2,0,0],["sink",3,0,0],
+        ["table",4,0,0],["chair",4,1,0],
+        ["tv",4,4,0],["sofa",4,6,2],["bin",8,6,0],["plant",8,3,0],
+        ["bed1",0,4,0],["dresser",3,6,2],
+        ["shower",6,0,0],["basin",7,0,0],["toilet",8,0,0]]
+};
+const PLAN_B = {          // a fuller two-bedroom next door
+  w:11,h:8, at:[2,2], front:[6,8],
+  partV:[[8,0,3],[4,0,4],[4,5,3]],
+  partH:[[8,3,3],[0,4,4],[0,5,4]],
+  doors:[["W",8,1],["N",2,4],["N",2,5],["N",6,8]],
+  wins :[["N",1,0],["N",5,0],["N",9,0],["W",0,2],["W",0,6],["W",11,2],["W",11,6],["N",3,8],["N",9,8]],
+  floors:[[0,0,11,8,2],[0,0,4,4,5],[0,5,4,3,5],[8,0,3,3,3]],
+  objs:[["fridge",4,0,0],["stove",5,0,0],["counter",6,0,0],["sink",7,0,0],
+        ["table2",5,2,0],["chair",5,3,2],["chair",6,3,2],
+        ["tv",7,5,0],["sofa",7,7,2],["armchair",9,6,0],["bookshelf",10,4,0],
+        ["plant2",10,7,0],["fireplace",4,4,0],["lamp",9,4,0],
+        ["bed1",0,0,0],["dresser",3,3,2],
+        ["bed2",0,5,0],["dresser",3,7,2],
+        ["shower",8,0,0],["basin",9,0,0],["toilet",10,0,0]]
+};
+const PLAN_C = {          // creative type's place
+  w:10,h:8, at:[3,2], front:[5,8],
+  partV:[[7,0,3],[4,4,4]],
+  partH:[[7,3,3],[0,4,4]],
+  doors:[["W",7,1],["N",1,4],["N",5,8]],
+  wins :[["N",2,0],["N",5,0],["W",0,1],["W",0,6],["W",10,2],["W",10,6],["N",8,8]],
+  floors:[[0,0,10,8,1],[0,4,4,4,5],[7,0,3,3,3]],
+  objs:[["fridge",0,0,0],["stove",1,0,0],["counter",2,0,0],["sink",3,0,0],
+        ["table2",1,2,0],["chair",0,2,1],["chair",3,2,3],
+        ["tv",6,5,0],["sofa",6,7,2],["easel",9,4,0],["bookshelf",9,3,0],
+        ["guitar",8,6,0],["plant2",4,7,0],["lamp2",5,3,0],
+        ["bed2",0,5,0],["dresser",3,7,2],
+        ["shower",7,0,0],["basin",8,0,0],["toilet",9,0,0]]
+};
+
+/* How many free tiles of this lot can you actually get to from its front
+   door? Everything below is built on this one flood fill. */
+function lotReach(lotId,blocked){
+  const L=LOTS[lotId], e=L.entry;
+  if(!e) return 0;
+  const inLot=(x,y)=>x>=L.x&&y>=L.y&&x<L.x+L.w&&y<L.y+L.h;
+  if(!inLot(e.x,e.y)||!tileFree(e.x,e.y)) return 0;
+  const seen=new Uint8Array(GW*GH); const st=[[e.x,e.y]];
+  seen[idx(e.x,e.y)]=1; let n=1;
+  while(st.length){
+    const c=st.pop(), x=c[0], y=c[1];
+    for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+d[0], ny=y+d[1];
+      if(!inB(nx,ny)||!inLot(nx,ny)||seen[idx(nx,ny)]) continue;
+      if(!edgeOpen(x,y,nx,ny)) continue;
+      if(blocked&&blocked[idx(nx,ny)]) continue;
+      if(!tileFree(nx,ny)) continue;
+      seen[idx(nx,ny)]=1; n++; st.push([nx,ny]);
+    }
+  }
+  return n;
+}
+/* Which lot tiles you could reach if furniture didn't exist. */
+function lotOpenSet(lotId){
+  const L=LOTS[lotId], e=L.entry;
+  const seen=new Uint8Array(GW*GH);
+  if(!e) return seen;
+  const inLot=(x,y)=>x>=L.x&&y>=L.y&&x<L.x+L.w&&y<L.y+L.h;
+  const st=[[e.x,e.y]]; seen[idx(e.x,e.y)]=1;
+  while(st.length){
+    const c=st.pop(), x=c[0], y=c[1];
+    for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+d[0], ny=y+d[1];
+      if(!inB(nx,ny)||!inLot(nx,ny)||seen[idx(nx,ny)]) continue;
+      if(!edgeOpen(x,y,nx,ny)) continue;
+      if(G.ter[idx(nx,ny)]===T.WATER) continue;
+      seen[idx(nx,ny)]=1; st.push([nx,ny]);
+    }
+  }
+  return seen;
+}
+/* ...of those, how many are actually standable. This is the number lotReach
+   should return when nothing is walled off by furniture. */
+function lotTarget(lotId){
+  const L=LOTS[lotId], seen=lotOpenSet(lotId);
+  let n=0;
+  for(let y=L.y;y<L.y+L.h;y++) for(let x=L.x;x<L.x+L.w;x++)
+    if(seen[idx(x,y)]&&tileFree(x,y)) n++;
+  return n;
+}
+/* Would putting this here cut part of the lot off? Sims trapped behind their
+   own furniture is the most annoying bug this genre has. A tile or two of
+   dead corner is fine; losing a room is not. */
+function wouldSeal(key,x,y,dir){
+  const probe={key,x,y,dir};
+  const w=ow(probe),h=oh(probe);
+  const blocked=new Uint8Array(GW*GH);
+  let lost=0;
+  const before=lotReach(0,null);
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++){
+    if(!inB(x+i,y+j)) return true;
+    blocked[idx(x+i,y+j)]=1;
+    if(tileFree(x+i,y+j)) lost++;
+  }
+  return lotReach(0,blocked) < before-lost-2;
+}
+/* After generation, prove every house is navigable. If an authored plan walls
+   part of itself off, drop whichever piece of furniture is doing it. */
+function healLot(lotId){
+  let guard=0;
+  for(;;){
+    const want=lotTarget(lotId), got=lotReach(lotId,null);
+    if(got>=want-2 || guard++>10) return;
+    const mine=G.objs.filter(o=>o.lot===lotId && CAT[o.key].cat!=="_fixed" && !CAT[o.key].walkable);
+    let bestObj=null, bestGain=2;
+    for(const o of mine){
+      const tiles=objTiles(o), keep=tiles.map(t=>G.occ[idx(t[0],t[1])]);
+      tiles.forEach(t=>G.occ[idx(t[0],t[1])]=-1);
+      const gain=lotReach(lotId,null)-got-tiles.length;   // net tiles unlocked
+      tiles.forEach((t,i)=>G.occ[idx(t[0],t[1])]=keep[i]);
+      if(gain>bestGain){ bestGain=gain; bestObj=o; }
+    }
+    if(!bestObj) return;
+    delObj(bestObj);
+  }
+}
+
+function buildHome(L,p){
+  const ox=L.x+p.at[0], oy=L.y+p.at[1];
+  wallRect(ox,oy,p.w,p.h);
+  (p.partH||[]).forEach(a=>wallH(ox+a[0],oy+a[1],a[2]));
+  (p.partV||[]).forEach(a=>wallV(ox+a[0],oy+a[1],a[2]));
+  (p.floors||[]).forEach(f=>fillFloor(ox+f[0],oy+f[1],f[2],f[3],f[4]));
+  (p.doors||[]).forEach(d=>putWall(ox+d[1],oy+d[2],d[0],W_DOOR));
+  (p.wins ||[]).forEach(d=>putWall(ox+d[1],oy+d[2],d[0],W_WIN));
+  (p.objs ||[]).forEach(o=>addObj(o[0],ox+o[1],oy+o[2],o[3]||0));
+  const fx=ox+p.front[0], fy=oy+p.front[1];
+  fillTer(fx-1,fy,3,1,T.PAVE);
+  addObj("mailbox",fx-2,fy,0);
+  pathToLane(fx,fy,L);
+  L.origin=[ox,oy]; L.entry={x:fx,y:fy}; L.house={x:ox,y:oy,w:p.w,h:p.h};
+}
+
+/* =====================================================================
+   ROOMS — flood fill decides what is indoors, and scores each room's
+   decor. Every wall type (doors included) is a barrier here, otherwise
+   an open front door would make the whole house "outdoors".
+   ===================================================================== */
+function blockedEdge(x,y,d){ return wallAt(x,y,d)!==W_NONE; }
+
+function recomputeRooms(){
+  G.indoor.fill(0); G.room.fill(-1); G.rooms=[];
+  const seen=new Uint8Array(GW*GH);
+  const st=[];
+  const push=(x,y)=>{ if(inB(x,y)&&!seen[idx(x,y)]){ seen[idx(x,y)]=1; st.push(x,y); } };
+  for(let x=0;x<GW;x++){ push(x,0); push(x,GH-1); }
+  for(let y=0;y<GH;y++){ push(0,y); push(GW-1,y); }
+  while(st.length){
+    const y=st.pop(), x=st.pop();
+    if(!blockedEdge(x,y,"N"))       push(x,y-1);
+    if(!blockedEdge(x,y+1,"N"))     push(x,y+1);
+    if(!blockedEdge(x,y,"W"))       push(x-1,y);
+    if(!blockedEdge(x+1,y,"W"))     push(x+1,y);
+  }
+  for(let i=0;i<GW*GH;i++) G.indoor[i]=seen[i]?0:1;
+
+  // segment the indoor space into rooms
+  const done=new Uint8Array(GW*GH);
+  for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
+    const i0=idx(x,y);
+    if(!G.indoor[i0]||done[i0]) continue;
+    const id=G.rooms.length, tiles=[]; done[i0]=1;
+    const stack=[[x,y]];
+    while(stack.length){
+      const [cx,cy]=stack.pop();
+      tiles.push([cx,cy]); G.room[idx(cx,cy)]=id;
+      const tryT=(nx,ny,bx,by,d)=>{
+        if(!inB(nx,ny)||done[idx(nx,ny)]||!G.indoor[idx(nx,ny)]) return;
+        if(blockedEdge(bx,by,d)) return;
+        done[idx(nx,ny)]=1; stack.push([nx,ny]);
+      };
+      tryT(cx,cy-1, cx,cy,   "N");
+      tryT(cx,cy+1, cx,cy+1, "N");
+      tryT(cx-1,cy, cx,cy,   "W");
+      tryT(cx+1,cy, cx+1,cy, "W");
+    }
+    G.rooms.push({id,tiles,score:0,lot:G.lot[i0]});
+  }
+  scoreRooms();
+}
+
+function scoreRooms(){
+  for(const r of G.rooms){
+    let decor=0, dirty=0, floored=0, lit=0;
+    for(const [x,y] of r.tiles){
+      if(G.flr[idx(x,y)]) floored++;
+      const o=objAt(x,y);
+      if(o && o.x===x && o.y===y){
+        const d=CAT[o.key];
+        decor += (d.decor||0) * (o.broken?0.2:1);
+        if(d.light) lit++;
+        dirty += o.dirty||0;
+        if(o.broken) decor -= 3;
+      }
+    }
+    const a=Math.max(4,r.tiles.length);
+    let s = (decor/a)*14 + (floored/a)*5 + Math.min(lit,3)*1.6 - dirty*2.2;
+    if(r.tiles.length>60) s*=0.9;
+    r.score = clamp(Math.round(s),-14,26);
+    r.decor=decor; r.dirty=dirty;
+  }
+}
+function roomAt(x,y){ if(!inB(x,y)) return null; const r=G.room[idx(x,y)]; return r<0?null:G.rooms[r]; }
+function envScoreAt(x,y){
+  const r=roomAt(x,y);
+  if(r) return r.score;
+  // outdoors: greenery and neighbours' gardens are mildly pleasant
+  let s=2;
+  for(let j=-2;j<=2;j++) for(let i=-2;i<=2;i++){
+    const o=objAt(x+i,y+j);
+    if(o&&o.x===x+i&&o.y===y+j) s+=(CAT[o.key].decor||0)*0.35;
+  }
+  return clamp(Math.round(s),-8,18);
+}
+
+/* =====================================================================
+   SIMS — creation, needs, mood, skills, relationships
+   ===================================================================== */
+function newLook(){
+  return { skin:rint(0,SKIN.length-1), hair:rint(0,HAIRSTYLE.length-1), hairC:rint(0,HAIRC.length-1),
+           top:rint(0,CLOTH.length-1), bot:rint(0,CLOTH.length-1), shape:rint(0,2) };
+}
+function freshFirstName(){
+  const taken={}; for(const s of G.sims) taken[s.first]=1;
+  const free=FIRST_NAMES.filter(n=>!taken[n]);
+  return free.length?pick(free):pick(FIRST_NAMES)+" "+rint(2,9);
+}
+function newSim(opts){
+  opts=opts||{};
+  const s={
+    id:G.nextSim++,
+    first:opts.first||freshFirstName(), last:opts.last||pick(LAST_NAMES),
+    look:opts.look||newLook(),
+    player:!!opts.player, home:opts.home===undefined?0:opts.home,
+    needs:{}, moodlets:[], emotion:"fine", emoStr:0,
+    traits:opts.traits?opts.traits.slice():shuffle(TRAIT_KEYS.slice()).slice(0,3),
+    skills:{}, rel:{}, stats:{meals:0,earned:0,shifts:0},
+    career:null, asp:{key:opts.asp||pick(ASP_KEYS),step:0,done:false},
+    x:0,y:0,fx:0,fy:0,dir:2,pose:"stand",
+    path:null, act:null, queue:[], think:null, thinkT:0,
+    atWork:false, awayUntil:0, wobble:Math.random()*6.28,
+    lastSocial:0, routeFail:0
+  };
+  for(const n of NEEDS) s.needs[n] = opts.full===false ? rnd(40,85) : rnd(62,95);
+  for(const k of SKILL_KEYS) s.skills[k]={lv:0,xp:0};
+  s.name=s.first;
+  return s;
+}
+function simName(s){ return s.first; }
+function fullName(s){ return s.first+" "+s.last; }
+function playerSims(){ return G.sims.filter(s=>s.player); }
+function simAtTile(x,y){ return G.sims.find(s=>!s.atWork && Math.round(s.x)===x && Math.round(s.y)===y); }
+
+/* ---- trait lookups ---- */
+function tv(s,path,key,dflt){
+  let v=dflt===undefined?1:dflt;
+  for(const t of s.traits){ const d=traitDef(t); if(!d) continue;
+    const g=d[path]; if(!g) continue;
+    if(g[key]!==undefined) v*=g[key];
+    if(key!=="_all"&&g._all!==undefined) v*=g._all;
+  }
+  return v;
+}
+function hasTrait(s,k){ return s.traits.indexOf(k)>=0; }
+function decorSens(s){ let v=1; for(const t of s.traits){ const d=traitDef(t); if(d&&d.decorSens) v*=d.decorSens; } return v; }
+
+/* ---- needs ---- */
+function decayNeeds(s,mins){
+  const h=mins/60;
+  for(const n of NEEDS){
+    let r=NEED_INFO[n].decay*tv(s,"decay",n);
+    if(s.pose==="lie"&&s.act&&s.act.def.sleep){
+      if(n==="energy") continue;
+      r*= (n==="hunger"||n==="bladder")?0.45:0.3;
+    }
+    if(s.atWork){
+      // there are loos and a canteen at work — needs drift but never bottom out
+      r *= n==="social" ? 0.35 : 0.6;
+      // come home tired but not wrecked, so there's still an evening left
+      const floor = n==="fun" ? 6 : n==="energy" ? 38 : 24;
+      s.needs[n]=clamp(s.needs[n]-r*h, floor, 100);
+      continue;
+    }
+    s.needs[n]=clamp(s.needs[n]-r*h,0,100);
+  }
+}
+function applyEff(s,eff,frac){
+  for(const k in eff){
+    if(NEEDS.indexOf(k)<0) continue;
+    s.needs[k]=clamp(s.needs[k]+eff[k]*frac,0,100);
+  }
+}
+function needAvg(s){ let t=0; for(const n of NEEDS) t+=s.needs[n]; return t/NEEDS.length; }
+function worstNeed(s){ let w=null,v=999; for(const n of NEEDS) if(s.needs[n]<v){v=s.needs[n];w=n;} return w; }
+
+/* ---- moodlets & emotion ---- */
+function addMoodlet(s,key,label,emo,str,mins){
+  const ex=s.moodlets.find(m=>m.key===key);
+  const resist=1; // reward/self-assured trait dampens negatives below
+  let st=str;
+  if(NEGATIVE_EMO[emo]){ for(const t of s.traits){ const d=traitDef(t); if(d&&d.resist) st*=d.resist; } }
+  if(st<=0.2) return;
+  if(ex){ ex.str=Math.max(ex.str,st); ex.until=Math.max(ex.until,G.min+mins); ex.label=label; }
+  else s.moodlets.push({key,label,emo,str:st,until:G.min+mins});
+}
+function clearMoodlets(s,emo){ s.moodlets=s.moodlets.filter(m=>m.emo!==emo); }
+
+function liveMoodlets(s){
+  const out=[];
+  const n=s.needs;
+  if(n.hunger<12) out.push({label:"Starving",emo:"uncomfortable",str:4});
+  else if(n.hunger<28) out.push({label:"Hungry",emo:"uncomfortable",str:2});
+  if(n.bladder<10) out.push({label:"Bursting",emo:"uncomfortable",str:5});
+  else if(n.bladder<26) out.push({label:"Needs the loo",emo:"tense",str:2});
+  if(n.energy<14) out.push({label:"Exhausted",emo:"tense",str:4});
+  else if(n.energy<30) out.push({label:"Tired",emo:"tense",str:2});
+  else if(n.energy>90) out.push({label:"Well rested",emo:"energized",str:2});
+  if(n.hygiene<16) out.push({label:"Filthy",emo:"uncomfortable",str:3});
+  else if(n.hygiene<32) out.push({label:"Grubby",emo:"uncomfortable",str:1.5});
+  else if(n.hygiene>92) out.push({label:"Squeaky clean",emo:"confident",str:1.5});
+  if(n.fun<18) out.push({label:"Bored stiff",emo:"bored",str:3});
+  else if(n.fun<34) out.push({label:"Restless",emo:"bored",str:1.5});
+  else if(n.fun>90) out.push({label:"Having a lovely time",emo:"happy",str:2});
+  if(n.social<16) out.push({label:"Lonely",emo:"sad",str:3});
+  else if(n.social<32) out.push({label:"Could use company",emo:"sad",str:1.5});
+  else if(n.social>90) out.push({label:"Feeling connected",emo:"happy",str:2});
+
+  const env=envScoreAt(Math.round(s.x),Math.round(s.y))*decorSens(s);
+  if(env>=16) out.push({label:"Beautiful surroundings",emo:"happy",str:3});
+  else if(env>=9) out.push({label:"Nice room",emo:"happy",str:1.6});
+  else if(env<=-6) out.push({label:"What a dump",emo:"uncomfortable",str:2.4});
+  for(const t of s.traits){ const d=traitDef(t); if(!d||!d.mood) continue;
+    for(const e in d.mood) out.push({label:d.n,emo:e,str:d.mood[e]});
+  }
+  return out;
+}
+function updateEmotion(s){
+  s.moodlets=s.moodlets.filter(m=>m.until>G.min);
+  const tally={};
+  const all=liveMoodlets(s).concat(s.moodlets);
+  for(const m of all) tally[m.emo]=(tally[m.emo]||0)+m.str;
+  let best="fine",bv=1.9;
+  for(const e in tally) if(tally[e]>bv){ bv=tally[e]; best=e; }
+  s.emotion=best; s.emoStr=bv; s.allMoodlets=all;
+}
+function emoBonus(s,kind){
+  const e=s.emotion;
+  if(kind==="skill"){
+    if(e==="focused") return 1.3; if(e==="inspired") return 1.3;
+    if(e==="energized") return 1.2; if(e==="happy") return 1.12;
+    if(e==="sad"||e==="uncomfortable") return 0.78; if(e==="bored") return 0.88;
+  }
+  if(kind==="social"){
+    if(e==="happy"||e==="playful") return 1.25; if(e==="confident") return 1.2;
+    if(e==="flirty") return 1.15;
+    if(e==="angry") return 0.55; if(e==="sad") return 0.7; if(e==="uncomfortable") return 0.75;
+  }
+  if(kind==="work"){
+    if(e==="confident"||e==="focused"||e==="energized") return 1.28;
+    if(e==="happy") return 1.14;
+    if(e==="sad"||e==="angry"||e==="uncomfortable"||e==="tense") return 0.72;
+  }
+  return 1;
+}
+
+/* ---- skills ---- */
+function addSkill(s,key,xp){
+  if(!s.skills[key]) return;
+  const k=s.skills[key];
+  if(k.lv>=10) return;
+  const mult = tv(s,"skill",key) * emoBonus(s,"skill");
+  k.xp += xp*mult;
+  while(k.lv<10 && k.xp>=xpForLevel(k.lv)){
+    k.xp-=xpForLevel(k.lv); k.lv++;
+    addMoodlet(s,"skillup","Learned something new","confident",2,180);
+    if(s.player) diary(s,`${simName(s)} reached ${SKILLS[key].n} level ${k.lv}.`,"good",SKILLS[key].em);
+  }
+}
+function maxSkill(s){ let m=0; for(const k of SKILL_KEYS) m=Math.max(m,s.skills[k].lv); return m; }
+
+/* ---- relationships ---- */
+function rel(a,b){ if(!a.rel[b.id]) a.rel[b.id]={fr:0,ro:0,met:false,last:0}; return a.rel[b.id]; }
+function changeRel(a,b,fr,ro){
+  const r1=rel(a,b), r2=rel(b,a);
+  r1.fr=clamp(r1.fr+fr,-100,100); r1.ro=clamp(r1.ro+ro,-100,100);
+  r2.fr=clamp(r2.fr+fr,-100,100); r2.ro=clamp(r2.ro+ro,-100,100);
+  if(!r1.met && (a.player||b.player)) diary(a.player?a:b,`${simName(a)} met ${fullName(b)}.`,"info","👋");
+  r1.met=r2.met=true; r1.last=r2.last=G.min;
+}
+function friendCount(s,min){ let n=0; for(const k in s.rel) if(s.rel[k].fr>=min) n++; return n; }
+function bestRomance(s){ let m=0; for(const k in s.rel) m=Math.max(m,s.rel[k].ro); return m; }
+function relLabel(r){
+  if(r.ro>=80) return "Soulmate"; if(r.ro>=55) return "Sweetheart"; if(r.ro>=25) return "Romantic interest";
+  if(r.fr>=80) return "Best friend"; if(r.fr>=55) return "Good friend"; if(r.fr>=25) return "Friend";
+  if(r.fr<=-55) return "Enemy"; if(r.fr<=-25) return "Rival";
+  return r.met?"Acquaintance":"Stranger";
+}
+
+/* ---- money ---- */
+function householdWorth(){
+  let v=G.money;
+  for(const o of G.objs) if(o.lot===0 && CAT[o.key].cost) v+=CAT[o.key].cost*0.8;
+  return v;
+}
+function spend(n){ G.money-=n; }
+function earn(n,s,why){
+  G.money+=n;
+  if(s){ s.stats.earned=(s.stats.earned||0)+n; }
+  if(why) diary(s,why,"good","💷");
+}
+
+/* =====================================================================
+   PATHFINDING — A* over the tile grid, with walls living on tile edges
+   ===================================================================== */
+function passEdge(t){ return t===W_NONE||t===W_DOOR||t===W_ARCH; }
+function edgeOpen(x,y,nx,ny){
+  if(ny===y-1) return passEdge(wallAt(x,y,"N"));
+  if(ny===y+1) return passEdge(wallAt(x,y+1,"N"));
+  if(nx===x-1) return passEdge(wallAt(x,y,"W"));
+  if(nx===x+1) return passEdge(wallAt(x+1,y,"W"));
+  return true;
+}
+function tileFree(x,y){
+  if(!inB(x,y)) return false;
+  if(G.ter[idx(x,y)]===T.WATER) return false;
+  const o=objAt(x,y);
+  if(o){ const d=CAT[o.key]; if(!d.walkable) return false; }
+  return true;
+}
+function stepOK(x,y,nx,ny){
+  if(!tileFree(nx,ny)) return false;
+  if(nx!==x&&ny!==y){ // diagonal: both orthogonal routes must be clear
+    return tileFree(nx,y)&&tileFree(x,ny)&&
+           edgeOpen(x,y,nx,y)&&edgeOpen(nx,y,nx,ny)&&
+           edgeOpen(x,y,x,ny)&&edgeOpen(x,ny,nx,ny);
+  }
+  return edgeOpen(x,y,nx,ny);
+}
+const DIRS8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+
+function MinHeap(){ this.a=[]; }
+MinHeap.prototype.push=function(v,p){ const a=this.a; a.push({v,p}); let i=a.length-1;
+  while(i>0){ const pi=(i-1)>>1; if(a[pi].p<=a[i].p) break; const t=a[pi];a[pi]=a[i];a[i]=t; i=pi; } };
+MinHeap.prototype.pop=function(){ const a=this.a; if(!a.length) return null;
+  const top=a[0], last=a.pop();
+  if(a.length){ a[0]=last; let i=0;
+    for(;;){ const l=i*2+1,r=l+1; let m=i;
+      if(l<a.length&&a[l].p<a[m].p) m=l;
+      if(r<a.length&&a[r].p<a[m].p) m=r;
+      if(m===i) break; const t=a[m];a[m]=a[i];a[i]=t; i=m; } }
+  return top.v; };
+MinHeap.prototype.size=function(){ return this.a.length; };
+
+/* goals: array of [x,y]. The final goal tile may itself be occupied (you
+   are allowed to sit on the chair you were walking to). */
+function findPath(sx,sy,goals,maxNodes){
+  sx=Math.round(sx); sy=Math.round(sy);
+  const gset={}; for(const g of goals) gset[idx(g[0],g[1])]=1;
+  if(gset[idx(sx,sy)]) return [];
+  const came=new Int32Array(GW*GH).fill(-1);
+  const gsc=new Float32Array(GW*GH).fill(1e9);
+  const closed=new Uint8Array(GW*GH);
+  const h=(x,y)=>{ let best=1e9;
+    for(const g of goals){ const dx=Math.abs(g[0]-x),dy=Math.abs(g[1]-y);
+      const v=(dx+dy)+(Math.SQRT2-2)*Math.min(dx,dy); if(v<best) best=v; }
+    return best; };
+  const open=new MinHeap();
+  const s0=idx(sx,sy); gsc[s0]=0; open.push(s0,h(sx,sy));
+  let n=0; const cap=maxNodes||4500;
+  while(open.size()){
+    const cur=open.pop();
+    if(closed[cur]) continue;
+    closed[cur]=1;
+    if(gset[cur]){
+      const out=[]; let c=cur;
+      while(c!==s0){ out.push([c%GW, (c/GW)|0]); c=came[c]; }
+      return out.reverse();
+    }
+    if(++n>cap) break;
+    const cx=cur%GW, cy=(cur/GW)|0;
+    for(const [dx,dy] of DIRS8){
+      const nx=cx+dx, ny=cy+dy;
+      if(!inB(nx,ny)) continue;
+      const ni=idx(nx,ny);
+      if(closed[ni]) continue;
+      const isGoal=!!gset[ni];
+      if(!isGoal && !stepOK(cx,cy,nx,ny)) continue;
+      if(isGoal && !edgeOpen(cx,cy,nx,ny)) continue;
+      if(isGoal && dx&&dy) continue;                 // step onto furniture straight on
+      const cost=(dx&&dy)?1.42:1;
+      const ng=gsc[cur]+cost;
+      if(ng<gsc[ni]){ gsc[ni]=ng; came[ni]=cur; open.push(ni,ng+h(nx,ny)); }
+    }
+  }
+  return null;
+}
+
+/* =====================================================================
+   ACTIONS
+   ===================================================================== */
+const WALK_SPEED = 1.65;   // tiles per sim-minute
+
+function urg(v){ const d=(100-v)/100; return Math.pow(d,2.3)*3.3+0.16; }
+/* How appealing is bed right now? Nobody sensible turns in at 10am. */
+function sleepiness(){
+  const h=todMin()/60;
+  if(h>=22.5||h<5.5) return 1.75;
+  if(h>=20.5||h<7)   return 1.15;
+  if(h>=9&&h<17)     return 0.3;
+  return 0.7;
+}
+
+/* generic actions attached to any surface / broken thing */
+const EAT_ACT = {id:"eat",label:"Eat",em:"🍽️",dur:26,tags:["food"],preferSeat:true,
+  effFor:(s,o)=>({hunger:32+(o.meal?o.meal.q:0)*9, fun:4+(o.meal?o.meal.q:0)*2, social:8}),
+  cond:(s,o)=>o.meal&&o.meal.s>0,
+  done:(s,o)=>{
+    if(!o.meal) return;                       // someone else took the last plate
+    o.meal.s--;
+    if(o.meal.q>=4) addMoodlet(s,"goodfood","That was delicious","happy",2,200);
+    if(o.meal.s<=0){ o.meal=null; o.dirty=(o.dirty||0)+1; }
+    scoreRooms(); }};
+const CLEAN_ACT = {id:"clean",label:"Clear the plates",em:"🧽",dur:14,tags:["chore","clean"],
+  effFor:()=>({fun:-3,hygiene:-4}),
+  cond:(s,o)=>o.dirty>0,
+  done:(s,o)=>{ o.dirty=0; scoreRooms();
+    if(hasTrait(s,"neat")) addMoodlet(s,"tidy","Everything in its place","happy",2,180); }};
+const REPAIR_ACT = {id:"repair",label:"Repair it",em:"🔧",dur:40,tags:["chore"],skill:"handiness",xp:40,
+  effFor:()=>({fun:-4}),
+  cond:(s,o)=>o.broken,
+  done:(s,o)=>{ o.broken=false; o.wear=0; scoreRooms();
+    addMoodlet(s,"fixed","Fixed it myself","confident",2,200);
+    if(s.player) diary(s,`${simName(s)} repaired the ${CAT[o.key].n.toLowerCase()}.`,"good","🔧"); }};
+
+function actionsFor(o,s){
+  const d=CAT[o.key];
+  let list;
+  if(o.broken) list=[REPAIR_ACT];
+  else {
+    list=d.acts.slice();
+    if(d.surface){ list.push(EAT_ACT); list.push(CLEAN_ACT); }
+  }
+  return list.filter(a=>{
+    if(a.cond && !a.cond(s,o)) return false;
+    if(a.minSkill && s.skills[a.skill||"cooking"].lv<a.minSkill) return false;
+    if(a.needFridge && !nearbyKey(o,["fridge","fridge2"],14)) return false;
+    if(a.needsTV && !nearbyKey(o,["tv","tv2"],6)) return false;
+    if(a.makesMeal && (!freeSurfaceNear(o) || mealNear(o))) return false;
+    return true;
+  });
+}
+function nearbyKey(o,keys,r){
+  for(const p of G.objs) if(keys.indexOf(p.key)>=0 && Math.abs(p.x-o.x)+Math.abs(p.y-o.y)<=r &&
+     (roomAt(p.x,p.y)===roomAt(o.x,o.y) || !roomAt(o.x,o.y))) return p;
+  return null;
+}
+/* Is there already food out? Then don't cook again. */
+function mealNear(o){
+  for(const p of G.objs){
+    if(!p.meal||p.meal.s<=0) continue;
+    if(p.lot!==o.lot) continue;
+    if(Math.abs(p.x-o.x)+Math.abs(p.y-o.y)<=18) return p;
+  }
+  return null;
+}
+function freeSurfaceNear(o){
+  let best=null,bd=1e9;
+  for(const p of G.objs){
+    if(!CAT[p.key].surface||p.meal) continue;
+    const d=Math.abs(p.x-o.x)+Math.abs(p.y-o.y);
+    if(d>16) continue;
+    if(d<bd){bd=d;best=p;}
+  }
+  return best;
+}
+function effFor(s,o,a){ return a.effFor?a.effFor(s,o):(a.eff||{}); }
+/* What an action SHOUTS, which is not always what it delivers. Cooking hands
+   you nothing directly — it puts a meal on the table — so it has to advertise
+   the meal or no one would ever cook. */
+function adsFor(s,o,a){ return a.ads || effFor(s,o,a); }
+
+/* where does a sim physically stand to do this? */
+function actionSlot(s,o,a){
+  const d=CAT[o.key];
+  const tiles=objTiles(o);
+  if(d.on){
+    let best=null,bd=1e9;
+    for(const [x,y] of tiles){
+      if(simAtTile(x,y)) continue;
+      const dd=Math.abs(x-s.x)+Math.abs(y-s.y);
+      if(dd<bd){bd=dd;best=[x,y];}
+    }
+    if(best) return best;
+  }
+  // adjacent tiles, preferring a seat when eating at a table
+  const cand=[];
+  for(const [x,y] of tiles) for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const nx=x+dx, ny=y+dy;
+    if(!inB(nx,ny)) continue;
+    if(tiles.some(t=>t[0]===nx&&t[1]===ny)) continue;
+    if(!edgeOpen(x,y,nx,ny)) continue;
+    if(simAtTile(nx,ny)) continue;
+    const so=objAt(nx,ny);
+    if(so){
+      const sd=CAT[so.key];
+      if(a.preferSeat && sd.seat && !simAtTile(nx,ny)) { cand.push({p:[nx,ny],pri:0}); continue; }
+      if(!sd.walkable) continue;
+    }
+    cand.push({p:[nx,ny],pri:1});
+  }
+  if(!cand.length) return null;
+  cand.sort((p,q)=> (p.pri-q.pri) || (Math.abs(p.p[0]-s.x)+Math.abs(p.p[1]-s.y)) - (Math.abs(q.p[0]-s.x)+Math.abs(q.p[1]-s.y)));
+  return cand[0].p;
+}
+
+function startAction(s,o,a,opts){
+  opts=opts||{};
+  const slot=actionSlot(s,o,a);
+  if(!slot){ if(s.player&&opts.player) toast(simName(s)+" can't get to that.","bad"); return false; }
+  const path=findPath(s.x,s.y,[slot]);
+  if(path===null){ s.routeFail=G.min;
+    if(opts.player) toast(simName(s)+" can't find a way there.","bad");
+    return false; }
+  s.act={ objId:o.id, obj:o, def:a, id:a.id, label:a.label, em:a.em||"✨",
+          phase: path.length?"goto":"do", t:0, dur:a.dur||20, slot,
+          fromPlayer:!!opts.player, target:null };
+  s.path=path;
+  s.lastAct=a.id+"@"+o.id;
+  return true;
+}
+function cancelAction(s){
+  if(s.act && s.act.partner){
+    const p=G.sims.find(x=>x.id===s.act.partner);
+    if(p&&p.act&&p.act.partner===s.id){ p.act=null; p.pose="stand"; }
+  }
+  s.act=null; s.path=null; s.pose="stand";
+}
+function finishAction(s){
+  const a=s.act; if(!a) return;
+  const d=a.def, o=a.obj;
+  if(d.skill) addSkill(s,d.skill,d.xp||0);
+  if(d.moodlet) addMoodlet(s,d.moodlet[0],d.moodlet[1],d.moodlet[2],d.moodlet[3],d.moodlet[4]);
+  if(d.clears) d.clears.forEach(e=>clearMoodlets(s,e));
+  if(d.makesMeal && o){
+    const surf=freeSurfaceNear(o);
+    if(surf){
+      const q=clamp(Math.round(s.skills.cooking.lv*0.7 + (d.makesMeal>=3?1:0) + rnd(-0.4,0.9)),0,7);
+      surf.meal={s:d.makesMeal+Math.floor(s.skills.cooking.lv/4), q};
+      s.stats.meals=(s.stats.meals||0)+1;
+      if(q>=5) addMoodlet(s,"proudcook","Proud of that one","confident",2,220);
+      if(s.player) diary(s,`${simName(s)} cooked ${d.makesMeal>=3?"a feast":"a meal"}${q>=5?" — and it smells incredible":""}.`,"info","🍳");
+      scoreRooms();
+    }
+  }
+  if(d.earns){
+    const sk=d.skill?s.skills[d.skill].lv:0;
+    const v=Math.round(rnd(d.earns[0],d.earns[1])*(1+sk*0.4));
+    G.money+=v; s.stats.earned=(s.stats.earned||0)+v;
+    if(s.player){ toast(simName(s)+" earned "+money(v),"good");
+      diary(s,`${simName(s)} sold their work for ${money(v)}.`,"good","💷"); }
+  }
+  if(d.done) d.done(s,o);
+  if(d.changes){ s.look.top=rint(0,CLOTH.length-1); s.look.bot=rint(0,CLOTH.length-1); refreshFamStrip(); }
+  if(d.tidies){
+    let best=null,bd=1e9;
+    for(const p of G.objs){ if(!(p.dirty>0)) continue;
+      const dd=Math.abs(p.x-s.x)+Math.abs(p.y-s.y); if(dd<bd){bd=dd;best=p;} }
+    if(best){ best.dirty=0; scoreRooms(); }
+  }
+  if(o && CAT[o.key].breaks && !o.broken){
+    o.wear += CAT[o.key].breaks*rnd(0.5,1.6)*(a.dur/40+0.4);
+    if(o.wear>100){
+      o.broken=true; scoreRooms();
+      addMoodlet(s,"brokething","That's broken now","angry",2,150);
+      if(o.lot===0) { toast("The "+CAT[o.key].n.toLowerCase()+" has broken!","bad");
+        diary(s,`The ${CAT[o.key].n.toLowerCase()} broke while ${simName(s)} was using it.`,"bad","⚠️"); }
+    }
+  }
+  s.act=null; s.pose="stand";
+  checkAspiration(s);
+}
+
+/* =====================================================================
+   SOCIAL INTERACTIONS
+   ===================================================================== */
+const SOCIALS=[
+ {id:"chat",   label:"Chat",              em:"💬", dur:16, fr:4,  ro:0,  soc:26, tags:["friend"], past:"chatted with"},
+ {id:"joke",   label:"Tell a joke",       em:"😄", dur:14, fr:6,  ro:1,  soc:30, fun:16, tags:["funny"], past:"told a joke to"},
+ {id:"compl",  label:"Compliment them",   em:"🌟", dur:12, fr:7,  ro:3,  soc:22, tags:["friend"], minFr:-20, past:"complimented"},
+ {id:"gossip", label:"Gossip",            em:"🤫", dur:18, fr:5,  ro:0,  soc:32, fun:10, tags:["funny"], minFr:10, past:"gossiped with"},
+ {id:"deep",   label:"Deep conversation", em:"🫂", dur:32, fr:12, ro:3,  soc:48, tags:["friend"], minFr:20, skill:"charisma", xp:30, past:"had a long talk with"},
+ {id:"tease",  label:"Tease them",        em:"😏", dur:12, fr:-1, ro:4,  soc:16, fun:12, tags:["funny","mean"], past:"teased"},
+ {id:"flirt",  label:"Flirt",             em:"😘", dur:16, fr:2,  ro:10, soc:26, tags:["romance"], minFr:20, past:"flirted with",
+                moodlet:["flirted","Butterflies","flirty",3,180]},
+ {id:"hug",    label:"Hug",               em:"🤗", dur:10, fr:9,  ro:6,  soc:26, tags:["friend","romance"], minFr:30, past:"hugged"},
+ {id:"kiss",   label:"Kiss",              em:"💋", dur:12, fr:4,  ro:15, soc:32, tags:["romance"], minRo:45, past:"kissed",
+                moodlet:["kissed","Head over heels","flirty",4,240]},
+ {id:"partner",label:"Ask them out",      em:"💞", dur:22, fr:8,  ro:18, soc:34, tags:["romance"], minRo:70, big:true, past:"asked out"},
+ {id:"brag",   label:"Brag",              em:"😤", dur:14, fr:-4, ro:0,  soc:18, tags:["mean"], past:"bragged to"},
+ {id:"argue",  label:"Argue",             em:"😠", dur:18, fr:-15,ro:-9, soc:12, tags:["mean"], past:"had a row with",
+                moodlet:["rowed","Still fuming","angry",3,220]},
+ {id:"insult", label:"Insult them",       em:"🤬", dur:12, fr:-24,ro:-16,soc:8,  tags:["mean"], past:"insulted"},
+ {id:"sorry",  label:"Apologise",         em:"🙏", dur:14, fr:14, ro:3,  soc:20, tags:["friend"], maxFr:15, past:"apologised to"}
+];
+function socialAvailable(a,b,sd){
+  const r=rel(a,b);
+  if(sd.minFr!==undefined && r.fr<sd.minFr) return false;
+  if(sd.maxFr!==undefined && r.fr>sd.maxFr) return false;
+  if(sd.minRo!==undefined && r.ro<sd.minRo) return false;
+  if(sd.id==="partner" && r.partner) return false;
+  return true;
+}
+function simBusyAsleep(s){ return s.act && s.act.def && s.act.def.sleep; }
+
+function startSocial(a,b,sd,byPlayer){
+  if(a.id===b.id||b.atWork) return false;
+  if(simBusyAsleep(b)){ if(byPlayer) toast(simName(b)+" is fast asleep.","bad"); return false; }
+  // stand next to them
+  const goals=[];
+  for(const [dx,dy] of DIRS8){
+    const nx=Math.round(b.x)+dx, ny=Math.round(b.y)+dy;
+    if(!inB(nx,ny)||!tileFree(nx,ny)||simAtTile(nx,ny)) continue;
+    if(!edgeOpen(Math.round(b.x),Math.round(b.y),nx,ny)) continue;
+    goals.push([nx,ny]);
+  }
+  if(!goals.length){ if(byPlayer) toast("No room to stand next to "+simName(b)+".","bad"); return false; }
+  const path=findPath(a.x,a.y,goals);
+  if(path===null){ if(byPlayer) toast(simName(a)+" can't reach "+simName(b)+".","bad"); return false; }
+  a.act={ social:sd, partner:b.id, phase:path.length?"goto":"do", t:0, dur:sd.dur,
+          label:sd.label, em:sd.em, def:{tags:sd.tags}, fromPlayer:!!byPlayer, initiator:true };
+  a.path=path;
+  return true;
+}
+function engagePartner(a,b){
+  const sd=a.act.social;
+  if(b.act && !b.act.def.sleep) cancelAction(b);
+  b.act={ social:sd, partner:a.id, phase:"do", t:0, dur:sd.dur, label:"Talking with "+simName(a),
+          em:sd.em, def:{tags:sd.tags}, initiator:false };
+  b.path=null;
+  const seat=objAt(Math.round(b.x),Math.round(b.y));
+  b.pose = seat&&CAT[seat.key].seat ? "sit" : "stand";
+  faceEach(a,b);
+}
+function faceEach(a,b){
+  const dx=b.x-a.x, dy=b.y-a.y;
+  a.dir = Math.abs(dx)>Math.abs(dy) ? (dx>0?1:3) : (dy>0?2:0);
+  b.dir = (a.dir+2)%4;
+}
+function resolveSocial(a,b,sd){
+  const r=rel(a,b);
+  let chance = 0.58 + a.skills.charisma.lv*0.035 + r.fr*0.0022 + (emoBonus(a,"social")-1)*0.7;
+  if(sd.tags.indexOf("romance")>=0) chance += r.ro*0.0045 - 0.14 + (a.emotion==="flirty"?0.15:0);
+  if(sd.tags.indexOf("mean")>=0)    chance += (a.emotion==="angry"?0.22:-0.06);
+  chance = clamp(chance,0.06,0.95);
+  const ok = Math.random()<chance;
+
+  let tm=1; for(const t of sd.tags) tm*=tv(a,"social",t);
+  const mult = (ok?1:-0.5)*tm;
+  changeRel(a,b,Math.round(sd.fr*mult), Math.round((sd.ro||0)*mult));
+  const soc=(sd.soc||20)*(ok?1:0.45);
+  a.needs.social=clamp(a.needs.social+soc,0,100);
+  b.needs.social=clamp(b.needs.social+soc*0.85,0,100);
+  if(sd.fun){ a.needs.fun=clamp(a.needs.fun+sd.fun*(ok?1:0.3),0,100);
+              b.needs.fun=clamp(b.needs.fun+sd.fun*(ok?.8:0.2),0,100); }
+  if(sd.skill) addSkill(a,sd.skill,sd.xp||0);
+
+  if(ok && sd.moodlet){ addMoodlet(a,sd.moodlet[0],sd.moodlet[1],sd.moodlet[2],sd.moodlet[3],sd.moodlet[4]);
+                        addMoodlet(b,sd.moodlet[0],sd.moodlet[1],sd.moodlet[2],sd.moodlet[3],sd.moodlet[4]); }
+  if(!ok){
+    addMoodlet(a,"awkward","That went badly","uncomfortable",2,140);
+    addMoodlet(b,"awkward","That was awkward","uncomfortable",1.5,120);
+  }
+  const mine = a.player||b.player;
+  if(sd.id==="partner"&&ok){ r.partner=true; rel(b,a).partner=true;
+    addMoodlet(a,"inlove","In love","happy",5,600); addMoodlet(b,"inlove","In love","happy",5,600);
+    if(mine) diary(a,`${simName(a)} and ${simName(b)} are officially a couple! 💞`,"big","💞"); }
+  else if(sd.id==="insult"&&!ok&&mine) diary(a,`${simName(a)} insulted ${simName(b)} — it did not land well.`,"bad","🤬");
+  else if((a.player||b.player)&&(sd.big||Math.abs(sd.fr)>=12||Math.abs(sd.ro||0)>=10)){
+    const verb=sd.past||("tried "+sd.label.toLowerCase()+" with");
+    diary(a, ok ? `${simName(a)} ${verb} ${simName(b)}.`
+               : `It did not go well when ${simName(a)} ${verb} ${simName(b)}.`,
+          ok?"good":"bad", sd.em);
+  }
+
+  a.lastSocial=G.min; b.lastSocial=G.min;
+  a.act=null; b.act=null; a.pose="stand"; b.pose="stand";
+}
+
+/* =====================================================================
+   AUTONOMY — the advertisement system.
+   Every object shouts what it offers; each sim scores those shouts
+   against its own deficits, personality and distance, and picks a winner.
+   ===================================================================== */
+function objAccessible(s,o){
+  const d=CAT[o.key];
+  if(d.cat==="_fixed") return false;
+  const L=(o.lot===undefined||o.lot<0)?null:LOTS[o.lot];
+  if(!L) return true;
+  if(L.kind==="work") return false;
+  if(L.kind==="park"||L.kind==="venue") return true;
+  if(L.id===s.home) return true;
+  return G.lot[idx(Math.round(s.x),Math.round(s.y))]===L.id;
+}
+function scoreAction(s,o,a,dist){
+  const eff=adsFor(s,o,a);
+  let sc=0;
+  for(const m in eff){
+    if(NEEDS.indexOf(m)<0) continue;
+    const v=eff[m];
+    if(v>0) sc += v*urg(s.needs[m])*tv(s,"w",m);
+    else    sc += v*0.5*(1.1-s.needs[m]/100);
+  }
+  let tm=1; if(a.tags) for(const t of a.tags) tm*=tv(s,"tag",t);
+  sc*=tm;
+  if(a.skill) sc += Math.min(30,(9+s.skills[a.skill].lv*3.6)*tv(s,"skill",a.skill)*0.85);
+  if(a.earns && G.money<1200 && s.player) sc += 22;
+  if(a.priv && nearbyOtherSim(s,o,2)) sc*=0.5;
+  if(a.sleep||a.sleepAd){
+    // wanting bed is mostly about the hour... unless you are truly wrecked
+    sc *= s.needs.energy<28 ? Math.max(sleepiness(),1.1) : sleepiness();
+    // don't start an eight-hour sleep with a shift coming up
+    if(s.career && a.dur>200){
+      const c=CAREERS[s.career.key];
+      if(c.days.indexOf(dow())>=0 && !s.career.doneToday){
+        const untilShift=c.start*60-todMin();
+        if(untilShift>0 && untilShift<a.dur+60) sc*=0.18;
+      }
+    }
+  }
+  // a long job is worth a little less when something is urgent — but sleep is
+  // supposed to take all night, so it is exempt
+  if(!(a.sleep||a.sleepAd)){
+    let rush=0; for(const n of NEEDS) rush=Math.max(rush,urg(s.needs[n]));
+    sc /= 1 + (a.dur||20)/260*(0.35+rush*0.35);
+  }
+  if(s.lastAct===a.id+"@"+o.id) sc*=0.3;
+  if(o.broken) sc*= (tv(s,"tag","chore")>1?1.4:0.5);
+  // distance bites hard — except for bed, which is worth the walk home
+  sc /= (a.sleep||a.sleepAd) ? (1+dist*0.045) : (1+dist*0.05+Math.pow(dist/14,2));
+  return sc*(0.82+Math.random()*0.36);
+}
+function nearbyOtherSim(s,o,r){
+  return G.sims.some(t=>t.id!==s.id&&!t.atWork&&Math.abs(t.x-o.x)<=r&&Math.abs(t.y-o.y)<=r);
+}
+function scoreSocial(s,t,sd){
+  const r=rel(s,t);
+  let sc = (sd.soc||20)*urg(s.needs.social)*tv(s,"w","social");
+  let tm=1; for(const g of sd.tags) tm*=tv(s,"social",g);
+  sc*=tm;
+  if(sd.tags.indexOf("mean")>=0){
+    if(s.emotion!=="angry" && r.fr>-10) return 0;
+    sc*=1.4;
+  }
+  if(sd.tags.indexOf("romance")>=0){
+    if(r.ro<15 && sd.id!=="flirt") return 0;
+    sc *= 0.6 + r.ro*0.014 + (s.emotion==="flirty"?0.8:0);
+  }
+  sc *= 0.7 + clamp(r.fr,0,100)*0.008;
+  const dist=Math.abs(t.x-s.x)+Math.abs(t.y-s.y);
+  sc /= (1+dist*0.09);
+  if(G.min-s.lastSocial<25) sc*=0.35;
+  return sc*(0.8+Math.random()*0.4);
+}
+
+function decideAction(s){
+  const sx=Math.round(s.x), sy=Math.round(s.y);
+  const cands=[];
+
+  for(const o of G.objs){
+    const d=CAT[o.key];
+    if(!d.acts.length && !d.surface) continue;
+    const dist=Math.abs(o.x-sx)+Math.abs(o.y-sy);
+    if(dist>46) continue;
+    if(!objAccessible(s,o)) continue;
+    for(const a of actionsFor(o,s)){
+      const sc=scoreAction(s,o,a,dist);
+      if(sc>2.5) cands.push({sc,kind:"obj",o,a});
+    }
+  }
+  for(const t of G.sims){
+    if(t.id===s.id||t.atWork||simBusyAsleep(t)) continue;
+    const dist=Math.abs(t.x-s.x)+Math.abs(t.y-s.y);
+    if(dist>22) continue;
+    for(const sd of SOCIALS){
+      if(!socialAvailable(s,t,sd)) continue;
+      const sc=scoreSocial(s,t,sd);
+      if(sc>2.5) cands.push({sc,kind:"social",t,sd});
+    }
+  }
+  cands.sort((a,b)=>b.sc-a.sc);
+
+  // The winner can turn out to be unreachable (someone standing in the only
+  // slot, a door we can't route to). Walk down the list rather than idling.
+  for(let i=0;i<Math.min(cands.length,6);i++){
+    const c=cands[i];
+    if(c.kind==="obj"    && startAction(s,c.o,c.a)) return true;
+    if(c.kind==="social" && startSocial(s,c.t,c.sd)) return true;
+  }
+
+  // Nothing at hand — head out. Somewhere that solves the loudest need.
+  const here0=G.lot[idx(sx,sy)];
+  if(s.needs.energy<38 && here0!==s.home && startTravel(s,LOTS[s.home])) return true;
+
+  const top=cands.length?cands[0].sc:0;
+  const w=worstNeed(s);
+  if(!cands.length || top<7 || s.needs[w]<25){
+    let want = (w==="hunger")?"cafe" : (w==="hygiene"||w==="fun")?"gym" : null;
+    let L = want ? LOTS.find(x=>x.place===want) : null;
+    if(!L || Math.random()<0.4) L = pick(LOTS.filter(x=>x.kind==="park"||x.kind==="venue"));
+    const here=G.lot[idx(sx,sy)];
+    if(L && here!==L.id && startTravel(s,L)) return true;
+    // still nothing? go home.
+    if(here!==s.home && startTravel(s,LOTS[s.home])) return true;
+  }
+  return false;
+}
+function startTravel(s,L){
+  const e=L.entry||{x:L.x+Math.floor(L.w/2),y:L.y+Math.floor(L.h/2)};
+  const goals=[];
+  for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++){
+    const x=e.x+i,y=e.y+j;
+    if(inB(x,y)&&tileFree(x,y)&&!simAtTile(x,y)) goals.push([x,y]);
+  }
+  if(!goals.length) return false;
+  const path=findPath(s.x,s.y,goals,9000);
+  if(path===null) return false;
+  s.act={ travel:true, lotRef:L.id, phase:"goto", t:0, dur:1, label:"Walking to "+L.n, em:"🚶", def:{} };
+  s.path=path;
+  return true;
+}
+
+/* =====================================================================
+   TIME, CAREERS, ASPIRATIONS, THE SIM TICK
+   ===================================================================== */
+function todMin(){ return G.min%1440; }
+function dayNum(){ return Math.floor(G.min/1440); }
+function dow(){ return (dayNum()+1)%7; }
+function clockStr(){ const m=todMin(), h=Math.floor(m/60), mm=Math.floor(m%60);
+  const ap=h<12?"am":"pm", hh=h%12===0?12:h%12;
+  return hh+":"+(mm<10?"0":"")+mm+ap; }
+
+function workplaceFor(key){ const c=CAREERS[key]; return LOTS.find(L=>L.place===c.place); }
+function assignCareer(s,key){
+  s.career={key,lv:1,perf:0,doneToday:false,missed:false,dayPerf:1};
+  if(s.player) diary(s,`${simName(s)} took a job as a ${CAREERS[key].levels[0][0]}.`,"good",CAREERS[key].em);
+}
+function careerTitle(s){ if(!s.career) return "Unemployed";
+  return CAREERS[s.career.key].levels[s.career.lv-1][0]; }
+function careerPay(s){ return CAREERS[s.career.key].levels[s.career.lv-1][1]; }
+
+function goToWork(s){
+  const L=workplaceFor(s.career.key);
+  if(!L||!L.entry) return false;
+  const goals=[];
+  for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++){
+    const x=L.entry.x+i,y=L.entry.y+j;
+    if(inB(x,y)&&tileFree(x,y)) goals.push([x,y]);
+  }
+  const path=findPath(s.x,s.y,goals,12000);
+  if(path===null) return false;
+  cancelAction(s);
+  s.act={ work:true, phase:"goto", t:0, dur:1, label:"Off to work", em:CAREERS[s.career.key].em, def:{} };
+  s.path=path;
+  return true;
+}
+function enterWork(s){
+  const c=CAREERS[s.career.key];
+  let p = 0.70
+        + (emoBonus(s,"work")-1)*0.55        // turning up happy really matters
+        + (needAvg(s)-55)/160                // so does turning up rested and fed
+        + c.skills.reduce((t,k)=>t+s.skills[k].lv*0.045,0);
+  for(const t of s.traits){ const d=traitDef(t); if(d&&d.work) p*=d.work; }
+  const late = todMin() - c.start*60;
+  if(late>0) p -= late/110;
+  s.career.dayPerf=clamp(p,0.25,2.1);
+  s.atWork=true; s.act=null; s.path=null; s.career.doneToday=true;
+  if(s.player) diary(s,`${simName(s)} clocked in at ${LOTS.find(L=>L.place===c.place).n}.`,"info",c.em);
+}
+function returnFromWork(s){
+  const c=CAREERS[s.career.key], L=workplaceFor(s.career.key);
+  s.atWork=false;
+  s.x=L.entry.x; s.y=L.entry.y;
+  const dp=s.career.dayPerf;
+  const pay=Math.round(careerPay(s)*(0.75+dp*0.35));
+  if(s.player){ G.money+=pay; s.stats.earned=(s.stats.earned||0)+pay; }
+  s.stats.shifts=(s.stats.shifts||0)+1;
+  s.career.perf=clamp(s.career.perf + (dp-0.62)*52, -60, 140);
+  s.needs.social=clamp(s.needs.social+16,0,100);
+  s.needs.fun=clamp(s.needs.fun-12,0,100);
+  if(dp>=1.2) addMoodlet(s,"goodday","Good day at work","confident",3,300);
+  else if(dp<0.6) addMoodlet(s,"badday","Rough day at work","tense",3,300);
+  if(s.player) diary(s,`${simName(s)} finished a shift and pocketed ${money(pay)}.`,"good","💷");
+  startTravel(s,LOTS[s.home]);
+
+  if(s.career.perf>=100 && s.career.lv<8){
+    s.career.lv++; s.career.perf=0;
+    addMoodlet(s,"promo","Promoted!","happy",6,700);
+    if(s.player){ toast(simName(s)+" was promoted to "+careerTitle(s)+"!","big");
+      diary(s,`${simName(s)} was promoted to ${careerTitle(s)}! 🎉`,"big","🏆"); }
+  } else if(s.career.perf<=-55){
+    s.career.perf=0;
+    if(s.career.lv>1){ s.career.lv--;
+      addMoodlet(s,"demo","Demoted","sad",5,600);
+      if(s.player){ toast(simName(s)+" was demoted.","bad"); diary(s,`${simName(s)} was demoted to ${careerTitle(s)}.`,"bad","📉"); }
+    } else {
+      if(s.player){ toast(simName(s)+" lost their job.","bad"); diary(s,`${simName(s)} was let go.`,"bad","📉"); }
+      s.career=null;
+    }
+  }
+  checkAspiration(s);
+}
+
+function checkAspiration(s){
+  const a=ASPIRATIONS[s.asp.key];
+  if(!a||s.asp.done) return;
+  const st=a.steps[s.asp.step];
+  if(!st||!st.f(s)) return;
+  s.asp.step++;
+  if(s.asp.step>=a.steps.length){
+    s.asp.done=true;
+    if(REWARD_TRAITS[a.reward]&&s.traits.indexOf(a.reward)<0) s.traits.push(a.reward);
+    if(s.player) G.money+=900;
+    addMoodlet(s,"aspdone","Achieved a lifelong goal","happy",7,1200);
+    if(s.player){ toast(simName(s)+" completed "+a.n+"!","big");
+      diary(s,`${simName(s)} completed the ${a.n} aspiration and gained the ${REWARD_TRAITS[a.reward].n} trait! ${a.em}`,"big",a.em); }
+  } else {
+    addMoodlet(s,"aspstep","Made real progress","happy",3,400);
+    if(s.player) diary(s,`${simName(s)}: "${a.steps[s.asp.step-1].t}" — done.`,"good",a.em);
+  }
+}
+
+/* ---- movement ---- */
+function moveAlong(s,dtMin){
+  if(!s.path||!s.path.length) return true;
+  let dist=WALK_SPEED*dtMin;
+  let guard=0;
+  while(dist>0 && s.path.length && guard++<400){
+    const t=s.path[0];
+    const dx=t[0]-s.x, dy=t[1]-s.y;
+    const d=Math.hypot(dx,dy);
+    if(d<=dist+0.0001){ s.x=t[0]; s.y=t[1]; dist-=d; s.path.shift(); }
+    else { s.x+=dx/d*dist; s.y+=dy/d*dist;
+           s.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0); dist=0; }
+  }
+  return s.path.length===0;
+}
+
+/* ---- the per-sim tick ---- */
+function updateSim(s,dtMin){
+  decayNeeds(s,dtMin);
+  updateEmotion(s);
+
+  // --- work schedule ---
+  if(s.career){
+    const c=CAREERS[s.career.key];
+    const works=c.days.indexOf(dow())>=0;
+    if(s.atWork){
+      if(todMin()>=c.end*60 || !works) returnFromWork(s);
+      else { s.needs.fun=clamp(s.needs.fun-0.06*dtMin,0,100); return; }
+    } else if(works && !s.career.doneToday){
+      const now=todMin(), st=c.start*60;
+      if(now>=st-50 && now<st+70){
+        if(!(s.act&&s.act.work)){ if(goToWork(s)) spawnThink(s,c.em); }
+      } else if(now>=st+70 && !s.career.missed){
+        s.career.missed=true; s.career.perf=clamp(s.career.perf-30,-60,140);
+        addMoodlet(s,"missedwork","Missed a shift","tense",4,400);
+        if(s.player){ toast(simName(s)+" missed work!","bad"); diary(s,`${simName(s)} slept through their shift.`,"bad","⏰"); }
+      }
+    }
+    if(s.atWork) return;
+  }
+
+  // --- failure states ---
+  if(s.needs.bladder<=0 && !s.hadAccident){
+    s.hadAccident=true; s.needs.bladder=100; s.needs.hygiene=0;
+    addMoodlet(s,"accident","Mortified","uncomfortable",6,420);
+    cancelAction(s); spawnThink(s,"😭");
+    if(s.player) diary(s,`${simName(s)} did not make it to the loo in time.`,"bad","😱");
+  } else if(s.needs.bladder>30) s.hadAccident=false;
+
+  if(s.needs.energy<=0 && !(s.act&&s.act.def&&s.act.def.sleep)){
+    cancelAction(s);
+    s.act={ collapse:true, phase:"do", t:0, dur:200, label:"Passed out", em:"💤",
+            def:{sleep:true, eff:{energy:100}, tags:["rest"]} };
+    s.pose="lie"; spawnThink(s,"💤");
+    if(s.player) diary(s,`${simName(s)} collapsed from exhaustion.`,"bad","💤");
+  }
+
+  // a sleeping sim still wakes up for the truly urgent things
+  if(s.act && s.act.def && s.act.def.sleep && (s.needs.hunger<5 || s.needs.bladder<17) && s.needs.energy>32){
+    cancelAction(s); spawnThink(s,"😖");
+  }
+
+  // --- critical interrupts override whatever they were doing ---
+  if(s.act && !(s.act.def&&s.act.def.sleep) && !s.act.work){
+    const crit = s.needs.bladder<18 || s.needs.energy<8;
+    if(crit){
+      if(s.act.social){ cancelAction(s); spawnThink(s,"🚽"); }
+      else {
+        const solving=effFor(s,s.act.obj,s.act.def)||{};
+        const helps=(s.needs.bladder<18&&solving.bladder>0)||(s.needs.energy<8&&solving.energy>0);
+        if(!helps) cancelAction(s);
+      }
+    }
+  }
+
+  // --- run the current action ---
+  if(s.act){
+    const a=s.act;
+    if(a.phase==="goto"){
+      if(moveAlong(s,dtMin)){
+        if(a.work){ enterWork(s); return; }
+        if(a.travel){ s.act=null; return; }
+        if(a.social){
+          const p=G.sims.find(x=>x.id===a.partner);
+          if(!p||p.atWork||simBusyAsleep(p)){ s.act=null; return; }
+          if(Math.abs(p.x-s.x)+Math.abs(p.y-s.y)>2.6){ s.act=null; return; }
+          engagePartner(s,p); a.phase="do";
+        } else {
+          a.phase="do";
+          const cd=CAT[a.obj.key];
+          s.pose = cd.on ? (a.def.sleep?"lie":(cd.seat?"sit":"stand")) : "stand";
+          if(cd.faceOut||cd.on) s.dir=a.obj.dir;
+          else { const dx=a.obj.x-s.x, dy=a.obj.y-s.y;
+                 s.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0); }
+          spawnThink(s,a.em);
+        }
+      }
+    } else {
+      const step=Math.min(dtMin, a.dur-a.t);
+      if(a.social){
+        if(a.initiator){
+          const p=G.sims.find(x=>x.id===a.partner);
+          if(!p||!p.act||p.act.partner!==s.id){ s.act=null; return; }
+          a.t+=step;
+          if(a.t>=a.dur) resolveSocial(s,p,a.social);
+        } else { a.t+=step; }  // the initiator resolves for both
+      } else {
+        const eff=effFor(s,a.obj,a.def);
+        applyEff(s,eff,step/a.dur);
+        a.t+=step;
+        // you get up when you're rested, not when the clock says so
+        if(a.def.sleep && s.needs.energy>=97 && a.t>40) a.t=a.dur;
+        if(a.t>=a.dur){
+          if(a.collapse){ s.act=null; s.pose="stand"; }
+          else { noteDaily(s,a); finishAction(s); }
+        }
+      }
+      return;
+    }
+    return;
+  }
+
+  // --- nothing on: player orders first, then autonomy ---
+  if(s.queue.length){
+    const it=s.queue.shift();
+    let ok=false;
+    if(it.kind==="obj"){ const o=G.objMap[it.objId]; if(o){ const a=actionsFor(o,s).find(x=>x.id===it.actId); if(a) ok=startAction(s,o,a,{player:true}); } }
+    else if(it.kind==="social"){ const t=G.sims.find(x=>x.id===it.simId); const sd=SOCIALS.find(x=>x.id===it.socId); if(t&&sd) ok=startSocial(s,t,sd,true); }
+    else if(it.kind==="walk"){ const p=findPath(s.x,s.y,[[it.x,it.y]],12000);
+      if(p!==null){ s.act={travel:true,phase:"goto",t:0,dur:1,label:"Walking",em:"🚶",def:{}}; s.path=p; ok=true; } }
+    else if(it.kind==="goto"){ ok=startTravel(s,LOTS[it.lotId]); }
+    if(!ok && s.player && it.kind!=="walk") toast(simName(s)+" couldn't do that.","bad");
+    if(ok) return;
+  }
+  if(G.min-(s.lastDecide||0) > 1.2){
+    s.lastDecide=G.min;
+    if(!decideAction(s)) idleWander(s);
+  }
+}
+function idleWander(s){
+  if(Math.random()>0.22) return;
+  const sx=Math.round(s.x), sy=Math.round(s.y);
+  const goals=[];
+  for(let k=0;k<12;k++){
+    const x=sx+rint(-4,4), y=sy+rint(-4,4);
+    if(inB(x,y)&&tileFree(x,y)&&!simAtTile(x,y)) goals.push([x,y]);
+  }
+  if(!goals.length) return;
+  const p=findPath(s.x,s.y,[pick(goals)],900);
+  if(p) { s.act={travel:true,phase:"goto",t:0,dur:1,label:"Wandering",em:"🚶",def:{}}; s.path=p; }
+}
+function spawnThink(s,em){ s.think=em; s.thinkT=G.min+40; }
+
+/* The Diary is the point of a game like this — it turns simulation noise
+   into something you can read back. Only the beats worth reading. */
+function noteDaily(s,a){
+  if(!s.player||!a.def) return;
+  const d=a.def, o=a.obj;
+  if(d.sleep && a.dur>200) diary(s,`${simName(s)} slept through to ${clockStr()}.`,"info","😴");
+  else if(d.id==="eat"){
+    if(s.needs.hunger<45) diary(s,`${simName(s)} wolfed down a plate of something.`,"info","🍽️");
+  }
+  else if(d.priv && s.needs.bladder>90 && d.id==="use" && Math.random()<0.1)
+    diary(s,`${simName(s)} finally got to the loo.`,"info","🚽");
+  else if(o && CAT[o.key].cat==="fun" && s.needs.fun>85 && Math.random()<0.3)
+    diary(s,`${simName(s)} spent a happy hour on the ${CAT[o.key].n.toLowerCase()}.`,"info",a.em);
+}
+
+/* =====================================================================
+   RENDERING
+   ===================================================================== */
+const TER_COL={0:"#5f9e56",1:"#4b4b54",2:"#b6ae9f",3:"#9a7f5c",4:"#2f7fa0"};
+function hash2(x,y){ let h=x*374761393+y*668265263; h=(h^(h>>13))*1274126177; return ((h^(h>>16))>>>0)/4294967296; }
+
+function viewBounds(){
+  const pad=3;
+  const c=[screenToGrid(0,0),screenToGrid(cv.width,0),screenToGrid(0,cv.height),screenToGrid(cv.width,cv.height)];
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const p of c){ x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y); }
+  return { x0:clamp(Math.floor(x0)-pad,0,GW-1), x1:clamp(Math.ceil(x1)+pad,0,GW-1),
+           y0:clamp(Math.floor(y0)-pad-4,0,GH-1), y1:clamp(Math.ceil(y1)+pad,0,GH-1) };
+}
+function daylight(){
+  const h=todMin()/60;
+  if(h<4.5) return 0; if(h<7) return (h-4.5)/2.5;
+  if(h<17.5) return 1; if(h<20.5) return 1-(h-17.5)/3;
+  return 0;
+}
+function skyCols(){
+  const d=daylight();
+  const night=["#141a2c","#1d2740"], day=["#8fc3e8","#cfe6f2"], dusk=["#e08a5a","#f0c08a"];
+  const h=todMin()/60;
+  const duskness = (h>16.5&&h<20.5)||(h>4.5&&h<7.5) ? 1-Math.abs(((h>12?18.5:6)-h))/2 : 0;
+  const a=mix(night[0],day[0],d), b=mix(night[1],day[1],d);
+  const dk=clamp(duskness,0,1)*0.65;
+  return [mix(a,dusk[0],dk), mix(b,dusk[1],dk)];
+}
+
+function render(){
+  const [c1,c2]=skyCols();
+  const g=ctx.createLinearGradient(0,0,0,cv.height);
+  g.addColorStop(0,c1); g.addColorStop(1,c2);
+  ctx.fillStyle=g; ctx.fillRect(0,0,cv.width,cv.height);
+
+  const V=viewBounds();
+
+  /* ---- terrain pass (flat, order irrelevant) ---- */
+  for(let y=V.y0;y<=V.y1;y++) for(let x=V.x0;x<=V.x1;x++){
+    const i=idx(x,y);
+    const f=G.flr[i];
+    let col;
+    if(f){
+      const F=FLOORS[f];
+      col = (F.c2 && ((x+y)&1)) ? F.c2 : F.c;
+    } else {
+      col=TER_COL[G.ter[i]];
+      const n=hash2(x,y);
+      if(G.ter[i]===T.GRASS) col=shade(col,0.9+n*0.22);
+      else col=shade(col,0.95+n*0.1);
+    }
+    flat(x,y,x+1,y+1,0,col);
+  }
+  /* road markings */
+  const midY=(ROAD_Y0+ROAD_Y1)/2+0.5;
+  if(V.y0<=ROAD_Y1&&V.y1>=ROAD_Y0){
+    for(let x=V.x0;x<=V.x1;x+=2) flat(x+0.25,midY-0.06,x+1.15,midY+0.06,0.5,"#d9cf8a");
+  }
+  /* subtle tile grid inside your own lot while building */
+  if(G.mode!=="live"){
+    ctx.strokeStyle="rgba(255,255,255,.10)"; ctx.lineWidth=1;
+    const L=LOTS[0];
+    for(let y=L.y;y<=L.y+L.h;y++){ const a=iso(L.x,y,0),b=iso(L.x+L.w,y,0);
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke(); }
+    for(let x=L.x;x<=L.x+L.w;x++){ const a=iso(x,L.y,0),b=iso(x,L.y+L.h,0);
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke(); }
+  }
+  /* your lot's boundary, always faintly visible */
+  {
+    const L=LOTS[0];
+    const p=[iso(L.x,L.y,0),iso(L.x+L.w,L.y,0),iso(L.x+L.w,L.y+L.h,0),iso(L.x,L.y+L.h,0)];
+    ctx.strokeStyle="rgba(255,214,120,.45)"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(p[0].x,p[0].y);
+    for(let i=1;i<4;i++) ctx.lineTo(p[i].x,p[i].y);
+    ctx.closePath(); ctx.stroke();
+  }
+
+  /* ---- placement preview ---- */
+  if(G.mode!=="live" && hoverTile) drawPlacementGhost();
+
+  /* ---- depth-sorted pass ---- */
+  const simsByTile={};
+  for(const s of G.sims){
+    if(s.atWork) continue;
+    const k=idx(clamp(Math.round(s.x),0,GW-1),clamp(Math.round(s.y),0,GH-1));
+    (simsByTile[k]||(simsByTile[k]=[])).push(s);
+  }
+  const s0=V.x0+V.y0, s1=V.x1+V.y1;
+  for(let s=s0;s<=s1;s++){
+    const xa=Math.max(V.x0,s-V.y1), xb=Math.min(V.x1,s-V.y0);
+    for(let x=xa;x<=xb;x++){
+      const y=s-x;
+      if(y<V.y0||y>V.y1) continue;
+      const i=idx(x,y);
+      if(G.wN[i]) drawWall(x,y,"N",G.wN[i]);
+      if(G.wW[i]) drawWall(x,y,"W",G.wW[i]);
+      const id=G.occ[i];
+      if(id>=0){ const o=G.objMap[id];
+        if(o && o.x===x && o.y===y) drawObject(o); }
+      const here=simsByTile[i];
+      if(here) for(const sm of here) drawSim(sm);
+    }
+  }
+
+  /* ---- night ---- */
+  const d=daylight();
+  if(d<1){
+    ctx.fillStyle="rgba(12,16,38,"+((1-d)*0.5).toFixed(3)+")";
+    ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.globalCompositeOperation="lighter";
+    for(const o of G.objs){
+      if(!CAT[o.key].light) continue;
+      const p=iso(o.x+0.5,o.y+0.5,40);
+      if(p.x<-200||p.x>cv.width+200||p.y<-200||p.y>cv.height+200) continue;
+      const r=130*zoom*(1-d)+20;
+      const gr=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+      gr.addColorStop(0,"rgba(255,226,150,"+(0.34*(1-d)).toFixed(3)+")");
+      gr.addColorStop(1,"rgba(255,226,150,0)");
+      ctx.fillStyle=gr; ctx.fillRect(p.x-r,p.y-r,r*2,r*2);
+    }
+    // lit windows
+    for(const L of LOTS){ if(!L.house) continue; }
+    ctx.globalCompositeOperation="source-over";
+  }
+
+  /* ---- floating labels (drawn last, unshaded) ---- */
+  for(const s of G.sims){
+    if(s.atWork) continue;
+    drawSimLabel(s);
+  }
+  for(const L of LOTS) drawLotLabel(L);
+  drawFloats();
+}
+
+/* ---- walls ---- */
+const WALL_COL="#d9cfc0", WALL_IN="#efe7db";
+function wallHeightFor(x,y,d){
+  if(G.wallsUp) return WALL_H;
+  const bx = d==="N" ? x : x-1, by = d==="N" ? y-1 : y;
+  if(inB(bx,by) && G.indoor[idx(bx,by)]) return CUT_H;   // this wall faces the camera: cut it down
+  return WALL_H;
+}
+function drawWall(x,y,d,type){
+  const h=wallHeightFor(x,y,d);
+  const t=0.055;
+  const col = WALL_COL;
+  const seg=(a0,a1,z0,z1)=>{ if(d==="N") pr(a0,y-t,a1,y+t,z0,z1,col); else pr(x-t,a0,x+t,a1,z0,z1,col); };
+  const A = d==="N" ? x : y, B = A+1;
+  if(type===W_DOOR){
+    seg(A,A+0.18,0,h); seg(B-0.18,B,0,h);
+    if(h>26) seg(A,B,h-9,h);
+    // the door leaf, swung open
+    const dc="#8a5c38";
+    if(d==="N") pr(x+0.18,y-0.02,x+0.34,y+0.14,0,Math.min(h,34),dc);
+    else        pr(x-0.02,y+0.18,x+0.14,y+0.34,0,Math.min(h,34),dc);
+  } else if(type===W_WIN){
+    seg(A,B,0,Math.min(h,14));
+    if(h>20){
+      seg(A,A+0.14,14,h); seg(B-0.14,B,14,h); seg(A,B,Math.min(h,34),h);
+      const lit = daylight()<0.55;
+      const gc = lit? "#ffe6a8" : "#bcd8e4";
+      if(d==="N") pr(x+0.14,y-0.012,x+1-0.14,y+0.012,15,Math.min(h,33),gc);
+      else        pr(x-0.012,y+0.14,x+0.012,y+1-0.14,15,Math.min(h,33),gc);
+    }
+  } else if(type===W_ARCH){
+    seg(A,A+0.12,0,h); seg(B-0.12,B,0,h);
+    if(h>26) seg(A,B,h-11,h);
+  } else {
+    seg(A,B,0,h);
+  }
+  // cap line so cut-away walls read as walls, not kerbs
+  if(h===CUT_H){
+    if(d==="N") pr(x,y-t-0.012,x+1,y+t+0.012,h,h+1.6,"#b9ad9c");
+    else        pr(x-t-0.012,y,x+t+0.012,y+1,h,h+1.6,"#b9ad9c");
+  }
+}
+
+/* ---- objects ---- */
+function drawObject(o){
+  const d=CAT[o.key];
+  ctx.save();
+  if(o.broken) ctx.globalAlpha=0.72;
+  d.draw(o);
+  ctx.restore();
+  if(o.meal && o.meal.s>0){
+    const w=ow(o),h=oh(o);
+    const cx=o.x+w/2, cy=o.y+h/2;
+    pr(cx-.16,cy-.16,cx+.16,cy+.16,33,35,"#f2efe6");
+    pr(cx-.1,cy-.1,cx+.1,cy+.1,35,38,"#c8853a");
+    glyph(cx,cy,52,"🍲",13);
+  }
+  if(o.dirty>0){
+    const w=ow(o),h=oh(o);
+    glyph(o.x+w/2,o.y+h/2,46,"🍽️",11);
+  }
+  if(o.broken) glyph(o.x+ow(o)/2,o.y+oh(o)/2,58,"⚠️",14);
+  if(d.cat==="_fixed"&&o.em) glyph(o.x+ow(o)/2,o.y+oh(o)/2,(o.ht||120)+26,o.em,26);
+}
+
+/* ---- sims ---- */
+function drawSim(s){
+  const x=s.x+0.5, y=s.y+0.5, L=s.look;
+  const skin=SKIN[L.skin], top=CLOTH[L.top], bot=CLOTH[L.bot], hair=HAIRC[L.hairC];
+  const wide=[0.135,0.158,0.185][L.shape];
+  ctx.globalAlpha=.25; flat(x-.27,y-.27,x+.27,y+.27,0.35,"#000"); ctx.globalAlpha=1;
+
+  if(s.id===G.sel){
+    ctx.strokeStyle="#ffd670"; ctx.lineWidth=2.5;
+    const p=[iso(x-.42,y-.42,.6),iso(x+.42,y-.42,.6),iso(x+.42,y+.42,.6),iso(x-.42,y+.42,.6)];
+    ctx.beginPath(); ctx.moveTo(p[0].x,p[0].y);
+    for(let i=1;i<4;i++) ctx.lineTo(p[i].x,p[i].y);
+    ctx.closePath(); ctx.stroke();
+  }
+
+  if(s.pose==="lie"){
+    const along=(s.dir===0||s.dir===2);
+    const z=14;
+    if(along){
+      pr(x-wide,y-.40,x+wide,y+.26,z,z+9,top);
+      pr(x-wide*.8,y+.26,x+wide*.8,y+.46,z,z+11,skin);
+      drawHair(x,y+.36,z+11,wide*.85,hair,L.hair,true);
+    } else {
+      pr(x-.40,y-wide,x+.26,y+wide,z,z+9,top);
+      pr(x+.26,y-wide*.8,x+.46,y+wide*.8,z,z+11,skin);
+      drawHair(x+.36,y,z+11,wide*.85,hair,L.hair,true);
+    }
+    return;
+  }
+
+  const sit = s.pose==="sit";
+  const base = sit? 17 : 0;
+  const legH = sit? 5 : 16;
+  const bob = (s.path&&s.path.length&&!sit) ? Math.sin(G.min*2.4+s.wobble)*0.9 : 0;
+
+  // legs
+  if(sit){
+    const fwd = s.dir===2?1:s.dir===0?-1:0, side = s.dir===1?1:s.dir===3?-1:0;
+    pr(x-wide+side*.12,y-wide+fwd*.12,x+wide+side*.24,y+wide+fwd*.24,base-6,base,bot);
+  } else {
+    pr(x-wide*.85,y-wide*.7,x+wide*.85,y+wide*.7,0,legH,bot);
+  }
+  const tz=base+legH+bob;
+  // torso + arms
+  pr(x-wide,y-wide*.82,x+wide,y+wide*.82,tz-legH*(sit?0:0),tz+15,top);
+  pr(x-wide-.055,y-wide*.6,x-wide,y+wide*.6,tz+2,tz+13,shade(top,.85));
+  pr(x+wide,y-wide*.6,x+wide+.055,y+wide*.6,tz+2,tz+13,shade(top,.85));
+  // head
+  const hz=tz+15;
+  pr(x-wide*.88,y-wide*.88,x+wide*.88,y+wide*.88,hz,hz+12.5,skin);
+  drawHair(x,y,hz+12.5,wide*.88,hair,L.hair,false);
+  // face — only when it would actually be visible from this camera
+  const ez=hz+7.2, e=wide*0.32, o=wide*0.905;
+  if(s.dir===2){ pr(x-e-.03,y+o,x-e+.03,y+o+.02,ez,ez+1.6,"#241c16"); pr(x+e-.03,y+o,x+e+.03,y+o+.02,ez,ez+1.6,"#241c16"); }
+  if(s.dir===1){ pr(x+o,y-e-.03,x+o+.02,y-e+.03,ez,ez+1.6,"#241c16"); pr(x+o,y+e-.03,x+o+.02,y+e+.03,ez,ez+1.6,"#241c16"); }
+}
+function drawHair(x,y,z,r,col,style,lying){
+  const st=HAIRSTYLE[style];
+  if(st==="bald") return;
+  const cap=(h)=>pr(x-r,y-r,x+r,y+r,z-1.5,z-1.5+h,col);
+  if(st==="buzz"){ cap(1.8); return; }
+  cap(3.2);
+  if(st==="short"){ pr(x-r-.012,y-r-.012,x+r+.012,y+r+.012,z-4.5,z-1,col); }
+  if(st==="bob"){ pr(x-r-.022,y-r-.022,x+r+.022,y+r+.022,z-10,z-1,col); }
+  if(st==="long"&&!lying){ pr(x-r*.9,y-r-.03,x+r*.9,y-r+.02,z-18,z,col); pr(x-r-.02,y-r-.02,x+r+.02,y+r+.02,z-8,z-1,col); }
+  if(st==="long"&&lying){ pr(x-r-.02,y-r-.02,x+r+.02,y+r+.02,z-8,z-1,col); }
+  if(st==="bun"){ pr(x-r*.55,y-r*.55-.06,x+r*.55,y+r*.55-.06,z+2,z+7,col); }
+  if(st==="curly"){ for(let i=0;i<4;i++){ const a=i/4*6.28;
+      pr(x+Math.cos(a)*r*.7-r*.5,y+Math.sin(a)*r*.7-r*.5,x+Math.cos(a)*r*.7+r*.5,y+Math.sin(a)*r*.7+r*.5,z-1,z+3.4,col); } }
+  if(st==="ponytail"){ pr(x-r*.4,y-r-.16,x+r*.4,y-r+.02,z-13,z+1,col); }
+}
+function drawSimLabel(s){
+  const p=iso(s.x+0.5,s.y+0.5, s.pose==="lie"?30:62);
+  const e=EMO[s.emotion];
+  if(s.think && G.min<s.thinkT){
+    ctx.font=Math.round(17*zoom)+"px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillStyle="rgba(20,16,26,.75)";
+    ctx.beginPath(); ctx.arc(p.x,p.y-10*zoom,13*zoom,0,6.283); ctx.fill();
+    ctx.fillText(s.think,p.x,p.y-10*zoom);
+  }
+  if(zoom<0.55) return;
+  ctx.font="bold "+Math.round(11*zoom)+"px Trebuchet MS, sans-serif";
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  const nm=simName(s)+" "+e.em;
+  const w=ctx.measureText(nm).width+10*zoom;
+  ctx.fillStyle= s.player? "rgba(28,22,36,.78)":"rgba(28,22,36,.55)";
+  roundRect(p.x-w/2,p.y+2*zoom,w,15*zoom,5*zoom);
+  ctx.fill();
+  ctx.fillStyle= s.player? "#f3ecf7":"#c3b6cf";
+  ctx.fillText(nm,p.x,p.y+9.5*zoom);
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function drawLotLabel(L){
+  if(zoom<0.45) return;
+  const p=iso(L.x+L.w/2, L.y+(L.y<PAVE_N?L.h:0), 4);
+  ctx.font="bold "+Math.round(11*zoom)+"px Trebuchet MS, sans-serif";
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillStyle="rgba(255,255,255,.42)";
+  ctx.fillText(L.n.toUpperCase(), p.x, p.y);
+}
+
+/* ---- floating "+§" style numbers ---- */
+let floats=[];
+function spawnFloat(gx,gy,text,col){ floats.push({x:gx,y:gy,t:0,text,col}); }
+function drawFloats(){
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  for(let i=floats.length-1;i>=0;i--){
+    const f=floats[i]; f.t+=1/60;
+    if(f.t>1.6){ floats.splice(i,1); continue; }
+    const p=iso(f.x+0.5,f.y+0.5,58+f.t*26);
+    ctx.globalAlpha=clamp(1.6-f.t,0,1);
+    ctx.font="bold "+Math.round(13*zoom)+"px Trebuchet MS, sans-serif";
+    ctx.fillStyle=f.col; ctx.fillText(f.text,p.x,p.y);
+    ctx.globalAlpha=1;
+  }
+}
+
+/* =====================================================================
+   BUILD & BUY
+   ===================================================================== */
+let hoverTile=null, hoverFrac=null, dragStart=null, dragFrac=null;
+const BUILD_CATS=[
+  {k:"struct", n:"🧱 Walls & Doors"},
+  {k:"floors", n:"🪵 Floors"},
+  {k:"tools",  n:"🧨 Tools"}
+];
+const BUY_CATS=[
+  {k:"sleep",  n:"😴 Beds"},
+  {k:"seat",   n:"🪑 Seating"},
+  {k:"kitchen",n:"🍳 Kitchen"},
+  {k:"bath",   n:"🚿 Bathroom"},
+  {k:"fun",    n:"🎮 Fun & Skill"},
+  {k:"decor",  n:"🪴 Decor"},
+  {k:"outdoor",n:"🌳 Outdoor"}
+];
+const STRUCT_ITEMS=[
+  {id:"wall",  n:"Wall",     em:"🧱", cost:30, w:W_WALL},
+  {id:"door",  n:"Door",     em:"🚪", cost:110,w:W_DOOR, onWall:true},
+  {id:"window",n:"Window",   em:"🪟", cost:140,w:W_WIN,  onWall:true},
+  {id:"arch",  n:"Archway",  em:"⛩️", cost:90, w:W_ARCH, onWall:true}
+];
+
+function onOwnLot(x,y){ return inB(x,y) && G.lot[idx(x,y)]===0; }
+function canAffordMsg(c){ if(G.money>=c) return true; toast("Not enough funds — need "+money(c),"bad"); return false; }
+
+/* a tile that any door opens onto must stay clear, or the house seals itself shut */
+function isDoorway(x,y){
+  if(!inB(x,y)) return false;
+  return wallAt(x,y,"N")===W_DOOR || wallAt(x,y,"W")===W_DOOR ||
+         wallAt(x,y+1,"N")===W_DOOR || wallAt(x+1,y,"W")===W_DOOR;
+}
+function canPlaceObj(key,x,y,dir){
+  const d=CAT[key]; if(!d) return false;
+  const probe={key,x,y,dir};
+  const w=ow(probe),h=oh(probe);
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++){
+    const tx=x+i,ty=y+j;
+    if(!onOwnLot(tx,ty)) return false;
+    if(!CAT[key].walkable && isDoorway(tx,ty)) return false;
+    if(G.ter[idx(tx,ty)]===T.WATER) return false;
+    if(G.occ[idx(tx,ty)]>=0) return false;
+    if(i>0 && !passEdge(wallAt(tx,ty,"W"))) return false;
+    if(j>0 && !passEdge(wallAt(tx,ty,"N"))) return false;
+  }
+  if(!d.walkable && wouldSeal(key,x,y,dir)) return false;
+  return true;
+}
+function placeObject(key,x,y,dir){
+  const d=CAT[key];
+  if(!canPlaceObj(key,x,y,dir)){ toast("Can't put that there.","bad"); return false; }
+  if(!canAffordMsg(d.cost)) return false;
+  spend(d.cost);
+  const o=addObj(key,x,y,dir);
+  recomputeRooms();
+  spawnFloat(x,y,"-"+money(d.cost),"#ff9a9a");
+  return true;
+}
+function sellObject(o){
+  const d=CAT[o.key];
+  if(d.cat==="_fixed"||o.lot!==0){ toast("That isn't yours to sell.","bad"); return; }
+  const back=Math.round(d.cost*0.7);
+  G.money+=back;
+  spawnFloat(o.x,o.y,"+"+money(back),"#9ae8b0");
+  for(const s of G.sims) if(s.act&&s.act.objId===o.id) cancelAction(s);
+  delObj(o); recomputeRooms();
+}
+
+/* nearest wall edge to a fractional world point */
+function nearestEdge(fx,fy){
+  const tx=Math.floor(fx), ty=Math.floor(fy);
+  const cands=[
+    {x:tx,   y:ty,   d:"N", dist:Math.abs(fy-ty)},
+    {x:tx,   y:ty+1, d:"N", dist:Math.abs(fy-(ty+1))},
+    {x:tx,   y:ty,   d:"W", dist:Math.abs(fx-tx)},
+    {x:tx+1, y:ty,   d:"W", dist:Math.abs(fx-(tx+1))}
+  ];
+  cands.sort((a,b)=>a.dist-b.dist);
+  return cands[0];
+}
+function wallRun(a,b){
+  // returns a list of {x,y,d} segments between two fractional points
+  const dx=Math.abs(b.x-a.x), dy=Math.abs(b.y-a.y);
+  const out=[];
+  if(dx>=dy){
+    const y=Math.round(a.y);
+    const x0=Math.floor(Math.min(a.x,b.x)), x1=Math.floor(Math.max(a.x,b.x));
+    for(let x=x0;x<=x1;x++) out.push({x,y,d:"N"});
+  } else {
+    const x=Math.round(a.x);
+    const y0=Math.floor(Math.min(a.y,b.y)), y1=Math.floor(Math.max(a.y,b.y));
+    for(let y=y0;y<=y1;y++) out.push({x,y,d:"W"});
+  }
+  return out;
+}
+function wallSegBuildable(sg){
+  // a wall on the N edge of (x,y) needs (x,y) or (x,y-1) to be on your lot
+  if(sg.d==="N") return onOwnLot(sg.x,sg.y)||onOwnLot(sg.x,sg.y-1);
+  return onOwnLot(sg.x,sg.y)||onOwnLot(sg.x-1,sg.y);
+}
+function applyWallRun(a,b,item){
+  const segs=wallRun(a,b).filter(wallSegBuildable);
+  if(!segs.length){ toast("You can only build on your own lot.","bad"); return; }
+  let n=0, cost=0;
+  for(const sg of segs){
+    const cur=wallAt(sg.x,sg.y,sg.d);
+    if(item.onWall){ if(cur!==W_WALL) continue; }
+    else if(cur===item.w) continue;
+    cost+=item.cost; n++;
+  }
+  if(!n){ toast(item.onWall?"Put that on an existing wall.":"Already built.","bad"); return; }
+  if(!canAffordMsg(cost)) return;
+  spend(cost);
+  for(const sg of segs){
+    const cur=wallAt(sg.x,sg.y,sg.d);
+    if(item.onWall && cur!==W_WALL) continue;
+    putWall(sg.x,sg.y,sg.d,item.w);
+  }
+  recomputeRooms();
+  spawnFloat(segs[0].x,segs[0].y,"-"+money(cost),"#ff9a9a");
+}
+function applyFloorRect(a,b,f){
+  const x0=clamp(Math.floor(Math.min(a.x,b.x)),0,GW-1), x1=clamp(Math.floor(Math.max(a.x,b.x)),0,GW-1);
+  const y0=clamp(Math.floor(Math.min(a.y,b.y)),0,GH-1), y1=clamp(Math.floor(Math.max(a.y,b.y)),0,GH-1);
+  const tiles=[];
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++)
+    if(onOwnLot(x,y) && G.flr[idx(x,y)]!==f) tiles.push([x,y]);
+  if(!tiles.length){ toast("Nothing to change there.","bad"); return; }
+  const cost=tiles.length*FLOORS[f].cost;
+  if(!canAffordMsg(cost)) return;
+  spend(cost);
+  for(const [x,y] of tiles) G.flr[idx(x,y)]=f;
+  scoreRooms();
+  spawnFloat(x0,y0,"-"+money(cost),"#ff9a9a");
+}
+function demolishAt(fx,fy){
+  const x=Math.floor(fx), y=Math.floor(fy);
+  const o=objAt(x,y);
+  if(o && o.lot===0 && CAT[o.key].cat!=="_fixed"){ sellObject(o); return; }
+  const e=nearestEdge(fx,fy);
+  if(e.dist<0.3 && wallAt(e.x,e.y,e.d)!==W_NONE && wallSegBuildable(e)){
+    putWall(e.x,e.y,e.d,W_NONE); G.money+=12; recomputeRooms(); return;
+  }
+  if(onOwnLot(x,y) && G.flr[idx(x,y)]){ G.flr[idx(x,y)]=0; scoreRooms(); return; }
+  toast("Nothing of yours there.","bad");
+}
+
+function drawPlacementGhost(){
+  const p=G.placing;
+  if(G.demolish){
+    const e=hoverFrac?nearestEdge(hoverFrac.x,hoverFrac.y):null;
+    const o=objAt(hoverTile.x,hoverTile.y);
+    ctx.globalAlpha=.5;
+    if(o) for(const [tx,ty] of objTiles(o)) flat(tx,ty,tx+1,ty+1,1.2,"#ff6a6a");
+    else if(e&&e.dist<0.3&&wallAt(e.x,e.y,e.d)) drawGhostWall(e,"#ff6a6a");
+    else flat(hoverTile.x,hoverTile.y,hoverTile.x+1,hoverTile.y+1,1.2,"#ff6a6a");
+    ctx.globalAlpha=1; return;
+  }
+  if(!p) return;
+  ctx.globalAlpha=.55;
+  if(p.type==="obj"){
+    const ok=canPlaceObj(p.key,hoverTile.x,hoverTile.y,G.placeDir) && G.money>=CAT[p.key].cost;
+    const probe={key:p.key,x:hoverTile.x,y:hoverTile.y,dir:G.placeDir};
+    const w=ow(probe),h=oh(probe);
+    for(let j=0;j<h;j++) for(let i=0;i<w;i++)
+      flat(hoverTile.x+i,hoverTile.y+j,hoverTile.x+i+1,hoverTile.y+j+1,1.2, ok?"#7ee6a0":"#ff6a6a");
+    ctx.globalAlpha=.82;
+    CAT[p.key].draw({key:p.key,x:hoverTile.x,y:hoverTile.y,dir:G.placeDir,broken:false,meal:null,dirty:0});
+  } else if(p.type==="struct"){
+    const a=dragFrac||hoverFrac, b=hoverFrac;
+    if(a&&b) for(const sg of wallRun(a,b)) drawGhostWall(sg, wallSegBuildable(sg)?"#7ee6a0":"#ff6a6a");
+  } else if(p.type==="floor"){
+    const a=dragFrac||hoverFrac, b=hoverFrac;
+    if(a&&b){
+      const x0=Math.floor(Math.min(a.x,b.x)),x1=Math.floor(Math.max(a.x,b.x));
+      const y0=Math.floor(Math.min(a.y,b.y)),y1=Math.floor(Math.max(a.y,b.y));
+      for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++)
+        if(inB(x,y)) flat(x,y,x+1,y+1,1.2, onOwnLot(x,y)?(FLOORS[p.f].c||"#888"):"#ff6a6a");
+    }
+  }
+  ctx.globalAlpha=1;
+}
+function drawGhostWall(sg,col){
+  const t=0.09;
+  if(sg.d==="N") pr(sg.x,sg.y-t,sg.x+1,sg.y+t,0,WALL_H*0.8,col);
+  else pr(sg.x-t,sg.y,sg.x+t,sg.y+1,0,WALL_H*0.8,col);
+}
+
+/* =====================================================================
+   UI
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+let dockTab="skills", activeCat=null, hudT=0;
+
+function toast(msg,type){
+  const d=document.createElement("div");
+  d.className="toast"+(type?" "+type:"");
+  d.textContent=msg;
+  $("toasts").appendChild(d);
+  setTimeout(()=>{ d.style.transition="opacity .4s"; d.style.opacity=0;
+    setTimeout(()=>d.remove(),420); }, type==="big"?4200:2800);
+  while($("toasts").children.length>4) $("toasts").firstChild.remove();
+}
+function diary(s,text,kind,em){
+  G.diary.push({t:G.min, text, kind:kind||"info", em:em||"•", sim:s?s.id:0});
+  if(G.diary.length>260) G.diary.shift();
+  if(dockTab==="diary") renderDock();
+}
+function diaryTime(t){
+  const d=Math.floor(t/1440), m=t%1440, h=Math.floor(m/60), mm=Math.floor(m%60);
+  const ap=h<12?"am":"pm", hh=h%12===0?12:h%12;
+  return DAYS_S[(d+1)%7]+" "+hh+":"+(mm<10?"0":"")+mm+ap;
+}
+
+/* ---- portraits (plain 2D, used in the UI) ---- */
+function rr(g,x,y,w,h,r){ g.beginPath();
+  g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r);
+  g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); g.fill(); }
+function drawPortrait(c,look,mood){
+  const w=c.width,h=c.height,g=c.getContext("2d");
+  g.clearRect(0,0,w,h);
+  const skin=SKIN[look.skin],top=CLOTH[look.top],bot=CLOTH[look.bot],hair=HAIRC[look.hairC];
+  const u=h/10.4, cx=w/2;
+  const bw=[0.85,1,1.18][look.shape];
+  // legs
+  g.fillStyle=bot;
+  rr(g,cx-u*0.95*bw,h-u*3.1,u*0.78*bw,u*2.7,u*0.2);
+  rr(g,cx+u*0.17*bw,h-u*3.1,u*0.78*bw,u*2.7,u*0.2);
+  // shoes
+  g.fillStyle="#2f2a33";
+  rr(g,cx-u*1.0*bw,h-u*0.5,u*0.85*bw,u*0.45,u*0.15);
+  rr(g,cx+u*0.15*bw,h-u*0.5,u*0.85*bw,u*0.45,u*0.15);
+  // torso
+  g.fillStyle=top; rr(g,cx-u*1.3*bw,h-u*5.8,u*2.6*bw,u*2.95,u*0.45);
+  // arms
+  g.fillStyle=shade(top,.88);
+  rr(g,cx-u*1.78*bw,h-u*5.6,u*0.52*bw,u*2.3,u*0.22);
+  rr(g,cx+u*1.26*bw,h-u*5.6,u*0.52*bw,u*2.3,u*0.22);
+  g.fillStyle=skin;
+  rr(g,cx-u*1.75*bw,h-u*3.45,u*0.46*bw,u*0.5,u*0.18);
+  rr(g,cx+u*1.29*bw,h-u*3.45,u*0.46*bw,u*0.5,u*0.18);
+  // neck + head
+  g.fillStyle=shade(skin,.9); rr(g,cx-u*0.3,h-u*6.25,u*0.6,u*0.6,u*0.1);
+  g.fillStyle=skin;
+  g.beginPath(); g.ellipse(cx,h-u*7.3,u*1.15,u*1.32,0,0,6.283); g.fill();
+  // hair
+  const st=HAIRSTYLE[look.hair];
+  g.fillStyle=hair;
+  if(st!=="bald"){
+    if(st==="long"){ rr(g,cx-u*1.28,h-u*8.0,u*2.56,u*3.5,u*0.7); g.fillStyle=skin;
+      g.beginPath(); g.ellipse(cx,h-u*7.15,u*1.02,u*1.2,0,0,6.283); g.fill(); g.fillStyle=hair; }
+    if(st==="ponytail"){ rr(g,cx-u*0.35,h-u*8.3,u*0.7,u*3.0,u*0.3); }
+    if(st==="bun"){ g.beginPath(); g.arc(cx,h-u*8.65,u*0.62,0,6.283); g.fill(); }
+    if(st==="bob"){ rr(g,cx-u*1.24,h-u*8.05,u*2.48,u*2.1,u*0.62); g.fillStyle=skin;
+      g.beginPath(); g.ellipse(cx,h-u*7.05,u*1.0,u*1.18,0,0,6.283); g.fill(); g.fillStyle=hair; }
+    if(st==="curly"){ for(let i=0;i<7;i++){ const a=Math.PI+i/6*Math.PI;
+      g.beginPath(); g.arc(cx+Math.cos(a)*u*1.05, h-u*7.6+Math.sin(a)*u*0.95, u*0.46,0,6.283); g.fill(); } }
+    // cap
+    g.beginPath();
+    g.ellipse(cx,h-u*7.75,u*1.18,u*(st==="buzz"?0.82:1.0),0,Math.PI,0); g.fill();
+  }
+  // face
+  g.fillStyle="#2a2028";
+  g.beginPath(); g.arc(cx-u*0.42,h-u*7.35,u*0.13,0,6.283); g.fill();
+  g.beginPath(); g.arc(cx+u*0.42,h-u*7.35,u*0.13,0,6.283); g.fill();
+  const m=mood||"fine";
+  g.strokeStyle="#2a2028"; g.lineWidth=Math.max(1.4,u*0.11); g.lineCap="round";
+  g.beginPath();
+  if(NEGATIVE_EMO[m]) g.arc(cx,h-u*6.42,u*0.42,Math.PI*1.18,Math.PI*1.82);
+  else if(m==="fine") g.moveTo(cx-u*0.3,h-u*6.72),g.lineTo(cx+u*0.3,h-u*6.72);
+  else g.arc(cx,h-u*7.05,u*0.45,Math.PI*0.18,Math.PI*0.82);
+  g.stroke();
+}
+
+/* ---- family strip ---- */
+function refreshFamStrip(){
+  const el=$("famstrip"); el.innerHTML="";
+  for(const s of playerSims()){
+    const d=document.createElement("div");
+    d.className="fchip"+(s.id===G.sel?" sel":"");
+    const c=document.createElement("canvas"); c.width=44; c.height=44;
+    const cc=document.createElement("canvas"); cc.width=60; cc.height=88;
+    drawPortrait(cc,s.look,s.emotion);
+    const g=c.getContext("2d"); g.drawImage(cc,8,4,44,44,0,0,44,44);
+    d.appendChild(c);
+    const nm=document.createElement("div"); nm.className="nm"; nm.textContent=simName(s); d.appendChild(nm);
+    const mo=document.createElement("div"); mo.className="mo";
+    mo.textContent = s.atWork? "💼" : EMO[s.emotion].em; d.appendChild(mo);
+    const ring=document.createElement("div"); ring.className="ring";
+    const i=document.createElement("i"); const av=needAvg(s);
+    i.style.width=av+"%"; i.style.background= av>60?"#6fe3a1":av>32?"#ffcc66":"#ff7a7a";
+    ring.appendChild(i); d.appendChild(ring);
+    d.onclick=()=>{ G.sel=s.id; refreshFamStrip(); renderDock(); if(!s.atWork) centerOn(s.x,s.y); };
+    el.appendChild(d);
+  }
+}
+function selSim(){ return G.sims.find(s=>s.id===G.sel)||playerSims()[0]||null; }
+
+/* ---- sim panel ---- */
+function updateSimPanel(){
+  const s=selSim();
+  if(!s){ $("simpanel").classList.add("hidden"); return; }
+  $("simpanel").classList.remove("hidden");
+  $("spName").textContent=fullName(s);
+  $("spSub").textContent = s.atWork ? "At work · "+careerTitle(s)
+    : (s.career? careerTitle(s) : "No job")+" · "+LOTS[s.home].n;
+  const e=EMO[s.emotion];
+  $("spMood").style.background="rgba(255,255,255,.05)";
+  $("spMood").style.borderLeft="3px solid "+e.c;
+  $("spMood").firstElementChild.textContent=e.em;
+  $("spMoodT").textContent=e.n;
+
+  let h="";
+  for(const n of NEEDS){
+    const v=s.needs[n];
+    const col = v>60?"#6fe3a1":v>32?"#ffcc66":v>15?"#ff9a5c":"#ff7a7a";
+    h+=`<div class="need"><div class="top"><b>${NEED_INFO[n].em} ${NEED_INFO[n].n}</b><span>${Math.round(v)}</span></div>
+        <div class="nbar"><i style="width:${v}%;background:${col}"></i></div></div>`;
+  }
+  $("spNeeds").innerHTML=h;
+
+  let q="";
+  if(s.act){
+    const a=s.act;
+    const p = a.phase==="goto" ? 0 : clamp(a.t/a.dur,0,1)*100;
+    q+=`<div class="qi cur"><span>${a.em||"✨"}</span><span>${a.label}${a.phase==="goto"?" (on the way)":""}</span>
+        <span class="x" data-c="cur">✕</span><div class="prog" style="width:100%"><i style="width:${p}%"></i></div></div>`;
+  } else if(!s.atWork) q+=`<div class="qi" style="opacity:.6"><span>💭</span><span>Doing their own thing</span></div>`;
+  s.queue.forEach((it,i)=>{
+    q+=`<div class="qi"><span>${it.em||"•"}</span><span>${it.label}</span><span class="x" data-c="${i}">✕</span></div>`;
+  });
+  $("queue").innerHTML=q;
+  $("queue").querySelectorAll(".x").forEach(b=>b.onclick=()=>{
+    const c=b.getAttribute("data-c");
+    if(c==="cur") cancelAction(s); else s.queue.splice(+c,1);
+    updateSimPanel();
+  });
+}
+
+/* ---- right dock ---- */
+function bar(v,max,col){ return `<div class="lvbar"><i style="width:${clamp(v/max*100,0,100)}%;${col?"background:"+col:""}"></i></div>`; }
+function renderDock(){
+  const s=selSim(), b=$("dockbody");
+  if(!s){ b.innerHTML=""; return; }
+  let h="";
+  if(dockTab==="skills"){
+    h+=`<div class="sect">Skills</div>`;
+    for(const k of SKILL_KEYS){
+      const sk=s.skills[k], nxt=xpForLevel(sk.lv);
+      h+=`<div class="row"><span class="em">${SKILLS[k].em}</span><div class="gr">
+          <div class="t">${SKILLS[k].n}</div>${bar(sk.lv>=10?1:sk.xp/nxt,1)}</div>
+          <span class="rt">${sk.lv}</span></div>`;
+    }
+    h+=`<div class="sect">Mood — ${EMO[s.emotion].em} ${EMO[s.emotion].n}</div>`;
+    const ml=(s.allMoodlets||[]).slice().sort((a,b)=>b.str-a.str).slice(0,9);
+    if(!ml.length) h+=`<div class="row"><div class="gr"><div class="s">Nothing much going on.</div></div></div>`;
+    for(const m of ml)
+      h+=`<div class="row"><span class="em">${EMO[m.emo].em}</span><div class="gr"><div class="t">${m.label}</div>
+          <div class="s">${EMO[m.emo].n}</div></div><span class="rt" style="color:${EMO[m.emo].c}">+${m.str.toFixed(1)}</span></div>`;
+  }
+  else if(dockTab==="career"){
+    if(s.career){
+      const c=CAREERS[s.career.key], L=workplaceFor(s.career.key);
+      h+=`<div class="sect">${c.em} ${c.n}</div>
+        <div class="row"><div class="gr"><div class="t">${careerTitle(s)}</div>
+        <div class="s">Level ${s.career.lv} of 8 · ${money(careerPay(s))} a shift</div></div></div>
+        <div class="sect">Performance</div>
+        <div class="row"><div class="gr">${bar((s.career.perf+60)/200,1,s.career.perf>=0?"#6fe3a1":"#ff7a7a")}
+        <div class="s">${s.career.perf>=70?"Promotion is close":s.career.perf<-20?"On thin ice":"Steady"}</div></div></div>
+        <div class="sect">Shift</div>
+        <div class="row"><span class="em">🕘</span><div class="gr"><div class="t">${c.start}:00 – ${c.end}:00</div>
+        <div class="s">${c.days.map(d=>DAYS_S[d]).join(", ")} · ${L?L.n:""}</div></div></div>
+        <div class="sect">Helps performance</div>`;
+      for(const k of c.skills)
+        h+=`<div class="row"><span class="em">${SKILLS[k].em}</span><div class="gr"><div class="t">${SKILLS[k].n}</div></div>
+            <span class="rt">${s.skills[k].lv}</span></div>`;
+      h+=`<div class="row" style="background:none;padding-left:0"><button class="btn" style="width:100%;padding:7px"
+           onclick="quitJob(${s.id})">Quit this job</button></div>`;
+    } else {
+      h+=`<div class="sect">No job</div><div class="row"><div class="gr"><div class="s">Pick a career — shifts start the next working day.</div></div></div>`;
+      for(const k of CAREER_KEYS){ const c=CAREERS[k];
+        h+=`<div class="row" style="cursor:pointer" onclick="takeJob(${s.id},'${k}')">
+            <span class="em">${c.em}</span><div class="gr"><div class="t">${c.n}</div>
+            <div class="s">${c.levels[0][0]} · ${money(c.levels[0][1])}/shift · ${c.start}:00–${c.end}:00</div></div>
+            <span class="rt">→</span></div>`;
+      }
+    }
+  }
+  else if(dockTab==="social"){
+    h+=`<div class="sect">Relationships</div>`;
+    const ids=Object.keys(s.rel).filter(k=>s.rel[k].met);
+    if(!ids.length) h+=`<div class="row"><div class="gr"><div class="s">Hasn't met anyone yet. Go and say hello.</div></div></div>`;
+    ids.sort((a,b)=>(Math.max(s.rel[b].fr,s.rel[b].ro))-(Math.max(s.rel[a].fr,s.rel[a].ro)));
+    for(const k of ids){
+      const t=G.sims.find(x=>x.id===+k); if(!t) continue;
+      const r=s.rel[k];
+      h+=`<div class="row"><span class="em">${EMO[t.emotion].em}</span><div class="gr">
+          <div class="t">${fullName(t)}${r.partner?" 💞":""}</div>
+          <div class="s">${relLabel(r)}${t.player?" · household":""}</div>
+          <div class="relbar"><span style="font-size:9px;color:var(--muted)">FR</span><div class="b">
+          <i style="width:${(r.fr+100)/2}%;background:${r.fr>=0?"#6fe3a1":"#ff7a7a"}"></i></div>
+          <span style="font-size:9px;color:var(--muted)">RO</span><div class="b">
+          <i style="width:${(r.ro+100)/2}%;background:#ff9ecb"></i></div></div></div></div>`;
+    }
+  }
+  else if(dockTab==="asp"){
+    const a=ASPIRATIONS[s.asp.key];
+    h+=`<div class="sect">Aspiration</div><div class="asp"><div style="font-weight:bold">${a.em} ${a.n}</div>
+        <div class="s" style="font-size:10.5px;color:var(--muted)">${a.d}</div>`;
+    a.steps.forEach((st,i)=>{
+      h+=`<div class="st${i<s.asp.step?" done":""}"><div class="bx">${i<s.asp.step?"✓":""}</div><div>${st.t}</div></div>`;
+    });
+    if(s.asp.done) h+=`<div class="s" style="color:var(--good);font-size:11px;margin-top:5px">Completed — reward trait earned.</div>`;
+    h+=`</div><div class="sect">Traits</div><div>`;
+    for(const t of s.traits){ const d=traitDef(t); if(d) h+=`<span class="trait" title="${d.d}">${d.em} ${d.n}</span>`; }
+    h+=`</div><div class="sect">Life so far</div>
+        <div class="row"><span class="em">💷</span><div class="gr"><div class="t">Earned ${money(s.stats.earned||0)}</div></div></div>
+        <div class="row"><span class="em">🍳</span><div class="gr"><div class="t">${s.stats.meals||0} meals cooked</div></div></div>
+        <div class="row"><span class="em">💼</span><div class="gr"><div class="t">${s.stats.shifts||0} shifts worked</div></div></div>`;
+  }
+  else if(dockTab==="diary"){
+    h+=`<div class="sect">The Diary</div><div id="diary">`;
+    const list=G.diary.slice(-70).reverse();
+    if(!list.length) h+=`<div class="ev">Nothing has happened yet.</div>`;
+    for(const e of list)
+      h+=`<div class="ev ${e.kind}"><span class="tm">${diaryTime(e.t)}</span>${e.em} ${e.text}</div>`;
+    h+=`</div>`;
+  }
+  b.innerHTML=h;
+}
+function takeJob(id,k){ const s=G.sims.find(x=>x.id===id); if(s){ assignCareer(s,k); toast(simName(s)+" is now a "+CAREERS[k].levels[0][0]+".","good"); renderDock(); } }
+function quitJob(id){ const s=G.sims.find(x=>x.id===id); if(s){ s.career=null; toast(simName(s)+" quit their job.","bad"); renderDock(); } }
+
+/* ---- top bar + palette ---- */
+function updateHUD(){
+  $("vMoney").textContent=money(G.money);
+  $("vDate").textContent=DAYS_S[dow()];
+  $("vDay").textContent="Day "+(dayNum()+1);
+  $("vTime").textContent=clockStr();
+  const hh=Math.floor(todMin()/60);
+  $("vClockIc").textContent = hh<6?"🌙":hh<12?"🌅":hh<18?"☀️":hh<21?"🌆":"🌙";
+  updateSimPanel();
+}
+function setMode(m){
+  G.mode=m; G.placing=null; G.demolish=false;
+  $("btnLive").classList.toggle("on",m==="live");
+  $("btnBuild").classList.toggle("on",m==="build");
+  $("btnBuy").classList.toggle("on",m==="buy");
+  $("catbar").classList.toggle("hidden",m==="live");
+  $("palette").classList.toggle("hidden",m==="live");
+  $("livehint").classList.toggle("hidden",m!=="live");
+  $("bottombar").classList.toggle("live",m==="live");
+  document.body.classList.toggle("building",m!=="live");
+  if(m==="live"){
+    $("livehint").innerHTML=`<span>🖱️ Click a person to select · click anything to give them something to do · drag to pan</span>`;
+  } else {
+    const cats = m==="build"?BUILD_CATS:BUY_CATS;
+    activeCat=cats[0].k; buildCatBar(); buildPalette();
+  }
+  closeMenu();
+}
+function buildCatBar(){
+  const cats = G.mode==="build"?BUILD_CATS:BUY_CATS;
+  const el=$("catbar"); el.innerHTML="";
+  for(const c of cats){
+    const d=document.createElement("div");
+    d.className="cat"+(c.k===activeCat?" on":"");
+    d.textContent=c.n;
+    d.onclick=()=>{ activeCat=c.k; buildCatBar(); buildPalette(); };
+    el.appendChild(d);
+  }
+}
+function buildPalette(){
+  const el=$("palette"); el.innerHTML="";
+  const add=(em,nm,pr2,sel,fn,afford)=>{
+    const d=document.createElement("div");
+    d.className="item"+(sel?" sel":"")+(afford===false?" no":"");
+    d.innerHTML=`<div class="em">${em}</div><div class="nm">${nm}</div><div class="pr">${pr2}</div>`;
+    d.onclick=fn; el.appendChild(d);
+  };
+  if(G.mode==="build"){
+    if(activeCat==="struct"){
+      for(const it of STRUCT_ITEMS)
+        add(it.em,it.n,money(it.cost), G.placing&&G.placing.id===it.id,
+            ()=>{ G.placing={type:"struct",id:it.id,item:it}; G.demolish=false; buildPalette(); }, G.money>=it.cost);
+    } else if(activeCat==="floors"){
+      for(let i=1;i<FLOORS.length;i++){ const F=FLOORS[i];
+        add(`<span style="display:inline-block;width:22px;height:22px;border-radius:5px;background:${F.c};border:1px solid rgba(0,0,0,.3)"></span>`,
+            F.n, money(F.cost)+"/tile", G.placing&&G.placing.type==="floor"&&G.placing.f===i,
+            ()=>{ G.placing={type:"floor",f:i}; G.demolish=false; buildPalette(); }, true);
+      }
+    } else {
+      add("🧨","Demolish","refund 70%",G.demolish,()=>{ G.demolish=!G.demolish; G.placing=null; buildPalette(); },true);
+      add("🧱",G.wallsUp?"Walls up":"Walls cut","view",false,()=>{ G.wallsUp=!G.wallsUp; buildPalette(); },true);
+    }
+  } else {
+    const keys=Object.keys(CAT).filter(k=>CAT[k].cat===activeCat);
+    keys.sort((a,b)=>CAT[a].cost-CAT[b].cost);
+    for(const k of keys){ const d=CAT[k];
+      add(objEmoji(k), d.n, money(d.cost), G.placing&&G.placing.key===k,
+          ()=>{ G.placing={type:"obj",key:k}; G.demolish=false; buildPalette(); }, G.money>=d.cost);
+    }
+    add("🧨","Sell","refund 70%",G.demolish,()=>{ G.demolish=!G.demolish; G.placing=null; buildPalette(); },true);
+  }
+}
+const OBJ_EMOJI={cot:"🛏️",bed1:"🛏️",bed2:"🛌",stool:"🪑",chair:"🪑",armchair:"🪑",sofa:"🛋️",chesterfield:"🛋️",
+  bench:"🪑",fridge:"🧊",fridge2:"🧊",stove:"🍳",micro:"🍜",counter:"🧱",sink:"🚰",coffee:"☕",table:"🪵",table2:"🍽️",
+  toilet:"🚽",toilet2:"🚽",shower:"🚿",bath:"🛁",basin:"🧼",mirror:"🪞",tv:"📺",tv2:"📺",console:"🎮",stereo:"🎵",
+  computer:"💻",bookshelf:"📚",easel:"🎨",guitar:"🎸",chess:"♟️",treadmill:"🏃",weights:"🏋️",punchbag:"🥊",
+  workbench:"🔨",plant:"🪴",plant2:"🌴",art:"🖼️",art2:"🖼️",rug:"🟥",lamp:"💡",lamp2:"💡",fireplace:"🔥",bin:"🗑️",
+  dresser:"👗",grill:"🍖",fountain:"⛲",swing:"🎠",hedge:"🌿",sapling:"🌳"};
+function objEmoji(k){ return OBJ_EMOJI[k]||"📦"; }
+
+/* ---- context menu ---- */
+function closeMenu(){ $("ctx").classList.add("hidden"); }
+function openMenu(px,py,title,items){
+  const el=$("ctx");
+  let h=`<div class="hd">${title}</div>`;
+  for(const it of items){
+    if(it.sep){ h+=`<div class="sep"></div>`; continue; }
+    h+=`<div class="mi${it.no?" no":""}" data-i="${items.indexOf(it)}"><span class="em">${it.em}</span>
+        <span>${it.label}</span>${it.sub?`<span class="sm">${it.sub}</span>`:""}</div>`;
+  }
+  el.innerHTML=h; el.classList.remove("hidden");
+  el.style.left=Math.min(px,window.innerWidth-el.offsetWidth-10)+"px";
+  el.style.top=Math.min(py,window.innerHeight-el.offsetHeight-10)+"px";
+  el.querySelectorAll(".mi").forEach(m=>{
+    const it=items[+m.getAttribute("data-i")];
+    if(it.no) return;
+    m.onclick=e=>{ e.stopPropagation(); closeMenu(); it.fn&&it.fn(); };
+  });
+}
+
+/* =====================================================================
+   PICKING & PLAYER ORDERS
+   ===================================================================== */
+const PICK_OFFS=[[0,0],[1,1],[1,0],[0,1],[2,2],[2,1],[1,2]];
+function pickAt(sx,sy){
+  const f=screenToGrid(sx,sy);
+  const bx=Math.floor(f.x), by=Math.floor(f.y);
+  for(const [dx,dy] of PICK_OFFS){
+    const x=bx+dx,y=by+dy;
+    if(!inB(x,y)) continue;
+    const s=simAtTile(x,y);
+    if(s) return {sim:s,x,y};
+  }
+  for(const [dx,dy] of PICK_OFFS){
+    const x=bx+dx,y=by+dy;
+    if(!inB(x,y)) continue;
+    const o=objAt(x,y);
+    if(o && CAT[o.key].cat!=="_fixed") return {obj:o,x,y};
+  }
+  return {x:clamp(bx,0,GW-1),y:clamp(by,0,GH-1)};
+}
+function order(s,item,append){
+  if(!append){ s.queue=[]; cancelAction(s); }
+  s.queue.push(item);
+  if(s.queue.length>6) s.queue.shift();
+  updateSimPanel();
+}
+function objectMenu(o,px,py,append){
+  const s=selSim();
+  if(!s){ toast("Select someone first.","bad"); return; }
+  if(s.atWork){ toast(simName(s)+" is at work.","bad"); return; }
+  const d=CAT[o.key];
+  const items=[];
+  if(!objAccessible(s,o)){
+    items.push({em:"🚫",label:"Not "+simName(s)+"'s to use",no:true});
+  } else {
+    for(const a of actionsFor(o,s)){
+      items.push({em:a.em||"✨", label:a.label,
+        sub:(a.skill?SKILLS[a.skill].em:"")+(a.dur?" "+Math.round(a.dur)+"m":""),
+        fn:()=>order(s,{kind:"obj",objId:o.id,actId:a.id,label:a.label,em:a.em||"✨"},append)});
+    }
+    if(!items.length) items.push({em:"💤",label:"Nothing to do with this",no:true});
+  }
+  if(o.lot===0 && d.cat!=="_fixed"){
+    items.push({sep:true});
+    items.push({em:"💷",label:"Sell it",sub:money(Math.round(d.cost*0.7)),fn:()=>sellObject(o)});
+  }
+  let sub=d.n;
+  if(o.broken) sub+=" · broken";
+  else if(d.breaks) sub+=" · "+(o.wear>70?"worn out":o.wear>35?"a bit worn":"in good nick");
+  if(o.meal&&o.meal.s>0) sub+=" · "+o.meal.s+" serving"+(o.meal.s>1?"s":"");
+  openMenu(px,py,sub,items);
+}
+function simMenu(t,px,py,append){
+  const s=selSim();
+  const items=[];
+  if(t.player && (!s||t.id!==s.id))
+    items.push({em:"👉",label:"Switch to "+simName(t),fn:()=>{ G.sel=t.id; refreshFamStrip(); renderDock(); }});
+  if(s && t.id!==s.id && !s.atWork){
+    if(t.atWork) items.push({em:"💼",label:simName(t)+" is at work",no:true});
+    else {
+      items.push({sep:true});
+      for(const sd of SOCIALS){
+        const okRel=socialAvailable(s,t,sd);
+        items.push({em:sd.em,label:sd.label,no:!okRel,
+          sub:sd.tags.indexOf("romance")>=0?"💕":sd.tags.indexOf("mean")>=0?"💢":"",
+          fn:()=>order(s,{kind:"social",simId:t.id,socId:sd.id,label:sd.label+" with "+simName(t),em:sd.em},append)});
+      }
+    }
+  }
+  const r = s&&s.id!==t.id ? rel(s,t) : null;
+  openMenu(px,py, fullName(t)+(r?" · "+relLabel(r):"")+" · "+EMO[t.emotion].n, items);
+}
+function groundMenu(x,y,px,py,append){
+  const s=selSim();
+  if(!s||s.atWork) return;
+  const items=[{em:"🚶",label:"Walk over there",fn:()=>order(s,{kind:"walk",x,y,label:"Walking",em:"🚶"},append)}];
+  const here=G.lot[idx(x,y)];
+  for(const L of LOTS){
+    if(L.kind==="work") continue;
+    if(L.id===here) continue;
+    items.push({em:L.kind==="park"?"🌳":L.kind==="venue"?(L.place==="cafe"?"☕":"🏋️"):"🏠",
+      label:"Go to "+L.n, fn:()=>order(s,{kind:"goto",lotId:L.id,label:"Going to "+L.n,em:"🚶"},append)});
+  }
+  openMenu(px,py, here>=0?LOTS[here].n:"Willow Lane", items);
+}
+
+/* =====================================================================
+   INPUT
+   ===================================================================== */
+let ptrDown=false, ptrMoved=false, ptrX=0, ptrY=0, downX=0, downY=0;
+function centerOn(gx,gy){
+  camX=cv.width/2-(gx-gy)*(TW/2)*zoom;
+  camY=cv.height/2-(gx+gy)*(TH/2)*zoom-40;
+}
+function zoomAt(sx,sy,f){
+  const g0=screenToGrid(sx,sy);              // world point under the cursor
+  zoom=clamp(zoom*f,0.34,2.3);
+  camX = sx-(g0.x-g0.y)*(TW/2)*zoom;         // pin it back under the cursor
+  camY = sy-(g0.x+g0.y)*(TH/2)*zoom;
+}
+function setupInput(){
+  const g=$("game");
+  g.addEventListener("pointerdown",e=>{
+    if(e.button===2) return;
+    ptrDown=true; ptrMoved=false; ptrX=downX=e.clientX; ptrY=downY=e.clientY;
+    const f=screenToGrid(e.clientX,e.clientY);
+    dragFrac={x:f.x,y:f.y}; dragStart={x:Math.floor(f.x),y:Math.floor(f.y)};
+    g.setPointerCapture(e.pointerId);
+  });
+  g.addEventListener("pointermove",e=>{
+    const f=screenToGrid(e.clientX,e.clientY);
+    hoverFrac={x:f.x,y:f.y};
+    hoverTile={x:clamp(Math.floor(f.x),0,GW-1),y:clamp(Math.floor(f.y),0,GH-1)};
+    if(!ptrDown) return;
+    const dx=e.clientX-ptrX, dy=e.clientY-ptrY;
+    if(Math.abs(e.clientX-downX)+Math.abs(e.clientY-downY)>6) ptrMoved=true;
+    const painting = G.mode!=="live" && G.placing && (G.placing.type==="struct"||G.placing.type==="floor");
+    if(!painting){ camX+=dx; camY+=dy; g.classList.add("panning"); }
+    ptrX=e.clientX; ptrY=e.clientY;
+  });
+  g.addEventListener("pointerup",e=>{
+    if(!ptrDown) return;
+    ptrDown=false; g.classList.remove("panning");
+    const f=screenToGrid(e.clientX,e.clientY);
+    const append=e.shiftKey;
+    if(G.mode==="live"){
+      if(ptrMoved) return;
+      closeMenu();
+      const p=pickAt(e.clientX,e.clientY);
+      if(p.sim){
+        if(!G.sel && p.sim.player){ G.sel=p.sim.id; refreshFamStrip(); renderDock(); return; }
+        if(p.sim.id===G.sel){ renderDock(); return; }
+        simMenu(p.sim,e.clientX,e.clientY,append);
+      }
+      else if(p.obj) objectMenu(p.obj,e.clientX,e.clientY,append);
+      else groundMenu(p.x,p.y,e.clientX,e.clientY,append);
+      return;
+    }
+    // build / buy
+    if(G.demolish){ demolishAt(f.x,f.y); buildPalette(); return; }
+    const P=G.placing; if(!P) return;
+    if(P.type==="obj"){
+      if(placeObject(P.key,hoverTile.x,hoverTile.y,G.placeDir)) buildPalette();
+    } else if(P.type==="struct"){
+      applyWallRun(dragFrac||f,{x:f.x,y:f.y},P.item); buildPalette();
+    } else if(P.type==="floor"){
+      applyFloorRect(dragFrac||f,{x:f.x,y:f.y},P.f); buildPalette();
+    }
+    dragFrac=null;
+  });
+  g.addEventListener("contextmenu",e=>{
+    e.preventDefault(); closeMenu();
+    if(G.mode!=="live"){ G.placing=null; G.demolish=false; buildPalette(); }
+  });
+  g.addEventListener("wheel",e=>{ e.preventDefault(); zoomAt(e.clientX,e.clientY, e.deltaY<0?1.12:1/1.12); },{passive:false});
+  document.addEventListener("pointerdown",e=>{ if(!$("ctx").contains(e.target)) closeMenu(); },true);
+
+  // pinch
+  let pinch=0;
+  g.addEventListener("touchstart",e=>{ if(e.touches.length===2) pinch=touchDist(e); },{passive:true});
+  g.addEventListener("touchmove",e=>{ if(e.touches.length===2){ const d=touchDist(e);
+    if(pinch){ const m=touchMid(e); zoomAt(m.x,m.y,d/pinch); } pinch=d; e.preventDefault(); } },{passive:false});
+  g.addEventListener("touchend",()=>{ pinch=0; });
+
+  document.addEventListener("keydown",e=>{
+    if(e.target.tagName==="INPUT") return;
+    const k=e.key.toLowerCase();
+    if(k===" "){ e.preventDefault(); setSpeed(G.speed?0:1); }
+    else if(k==="1") setSpeed(1); else if(k==="2") setSpeed(2); else if(k==="3") setSpeed(3);
+    else if(k==="b") setMode("build"); else if(k==="n") setMode("buy"); else if(k==="l") setMode("live");
+    else if(k==="w"){ G.wallsUp=!G.wallsUp; if(G.mode==="build") buildPalette(); }
+    else if(k==="h") $("helpOverlay").classList.toggle("hidden");
+    else if(k==="x"){ if(G.mode!=="live"){ G.demolish=!G.demolish; G.placing=null; buildPalette(); } }
+    else if(k==="r"){ G.placeDir=(G.placeDir+1)%4; }
+    else if(k==="escape"){ closeMenu(); if(G.mode!=="live"){ G.placing=null; G.demolish=false; buildPalette(); } }
+    else if(k==="tab"){ e.preventDefault();
+      const ps=playerSims(); if(ps.length){ const i=ps.findIndex(s=>s.id===G.sel);
+        const n=ps[(i+1)%ps.length]; G.sel=n.id; refreshFamStrip(); renderDock(); if(!n.atWork) centerOn(n.x,n.y); } }
+  });
+}
+function touchDist(e){ const a=e.touches[0],b=e.touches[1]; return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); }
+function touchMid(e){ const a=e.touches[0],b=e.touches[1]; return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}; }
+function setSpeed(s){
+  G.speed=s;
+  document.querySelectorAll(".spd button").forEach(b=>b.classList.toggle("on",+b.dataset.s===s));
+}
+function resize(){
+  cv.width=window.innerWidth; cv.height=window.innerHeight;
+}
+
+/* =====================================================================
+   CREATE-A-SIM
+   ===================================================================== */
+let casList=[], casDraft=null, casIdx=-1;
+function blankDraft(){
+  return { first:pick(FIRST_NAMES), last:pick(LAST_NAMES), look:newLook(),
+           traits:[], asp:pick(ASP_KEYS) };
+}
+function openCAS(){
+  casList=[]; casDraft=null; casIdx=-1;
+  $("casOverlay").classList.remove("hidden");
+  renderRoster();
+}
+function renderRoster(){
+  const el=$("roster"); el.innerHTML="";
+  casList.forEach((d,i)=>{
+    const card=document.createElement("div"); card.className="rcard";
+    const c=document.createElement("canvas"); c.width=56; c.height=70;
+    drawPortrait(c,d.look,"happy"); card.appendChild(c);
+    const nm=document.createElement("div"); nm.className="nm"; nm.textContent=d.first; card.appendChild(nm);
+    const tr=document.createElement("div"); tr.className="tr";
+    tr.textContent=d.traits.map(t=>TRAITS[t].em).join(" ")+" "+ASPIRATIONS[d.asp].em;
+    card.appendChild(tr);
+    const del=document.createElement("div"); del.className="del"; del.textContent="✕";
+    del.onclick=e=>{ e.stopPropagation(); casList.splice(i,1); renderRoster(); };
+    card.appendChild(del);
+    card.onclick=()=>{ casIdx=i; casDraft=JSON.parse(JSON.stringify(d)); openEditor(); };
+    el.appendChild(card);
+  });
+  if(casList.length<4){
+    const add=document.createElement("div"); add.className="rcard add"; add.textContent="+";
+    add.onclick=()=>{ casIdx=-1; casDraft=blankDraft(); casDraft.traits=shuffle(TRAIT_KEYS.slice()).slice(0,3); openEditor(); };
+    el.appendChild(add);
+  }
+  $("casStart").disabled = casList.length===0;
+}
+function openEditor(){
+  $("casEditor").classList.remove("hidden");
+  $("casMain").classList.add("hidden");
+  $("roster").classList.add("hidden");
+  renderEditor();
+}
+function closeEditor(){
+  $("casEditor").classList.add("hidden");
+  $("casMain").classList.remove("hidden");
+  $("roster").classList.remove("hidden");
+  renderRoster();
+}
+function opts(el,list,cur,fn,disabledFn){
+  el.innerHTML="";
+  list.forEach((o,i)=>{
+    const d=document.createElement("div");
+    const dis=disabledFn?disabledFn(o,i):false;
+    d.className="opt"+(cur(o,i)?" on":"")+(dis?" no":"");
+    d.innerHTML=o.label;
+    if(!dis) d.onclick=()=>{ fn(o,i); renderEditor(); };
+    el.appendChild(d);
+  });
+}
+function swatches(el,cols,cur,fn){
+  el.innerHTML="";
+  cols.forEach((c,i)=>{
+    const d=document.createElement("div");
+    d.className="sw"+(cur===i?" on":"");
+    d.style.background=c;
+    d.onclick=()=>{ fn(i); renderEditor(); };
+    el.appendChild(d);
+  });
+}
+function renderEditor(){
+  const d=casDraft;
+  drawPortrait($("casCv"),d.look,"happy");
+  $("casName").value=d.first;
+  opts($("casShape"),SHAPES.map((s,i)=>({label:s[0].toUpperCase()+s.slice(1),i})),
+       (o)=>d.look.shape===o.i, o=>d.look.shape=o.i);
+  swatches($("casSkin"),SKIN,d.look.skin,i=>d.look.skin=i);
+  opts($("casHair"),HAIRSTYLE.map((s,i)=>({label:s[0].toUpperCase()+s.slice(1),i})),
+       o=>d.look.hair===o.i, o=>d.look.hair=o.i);
+  swatches($("casHairC"),HAIRC,d.look.hairC,i=>d.look.hairC=i);
+  swatches($("casTop"),CLOTH,d.look.top,i=>d.look.top=i);
+  swatches($("casBot"),CLOTH,d.look.bot,i=>d.look.bot=i);
+  $("casTraitN").textContent="("+d.traits.length+"/3)";
+  opts($("casTraits"),TRAIT_KEYS.map(k=>({label:TRAITS[k].em+" "+TRAITS[k].n,k})),
+       o=>d.traits.indexOf(o.k)>=0,
+       o=>{ const i=d.traits.indexOf(o.k);
+            if(i>=0) d.traits.splice(i,1); else if(d.traits.length<3) d.traits.push(o.k); },
+       o=>d.traits.length>=3 && d.traits.indexOf(o.k)<0);
+  opts($("casAsp"),ASP_KEYS.map(k=>({label:ASPIRATIONS[k].em+" "+ASPIRATIONS[k].n,k})),
+       o=>d.asp===o.k, o=>d.asp=o.k);
+  $("casTraits").querySelectorAll(".opt").forEach((el,i)=>{ el.title=TRAITS[TRAIT_KEYS[i]].d; });
+}
+function setupCAS(){
+  $("casName").addEventListener("input",e=>{ casDraft.first=e.target.value.trim()||"Sim"; });
+  $("casRandom").onclick=()=>{ const keep=casDraft.first;
+    casDraft=blankDraft(); casDraft.traits=shuffle(TRAIT_KEYS.slice()).slice(0,3); renderEditor(); };
+  $("casCancel").onclick=closeEditor;
+  $("casDone").onclick=()=>{
+    if(casDraft.traits.length<3){ toast("Pick three traits.","bad"); return; }
+    if(casIdx>=0) casList[casIdx]=casDraft; else casList.push(casDraft);
+    closeEditor();
+  };
+  $("casQuick").onclick=()=>{
+    casList=[];
+    const n=rint(1,2), ln=pick(LAST_NAMES);
+    for(let i=0;i<n;i++){
+      const d=blankDraft(); d.last=ln;
+      d.traits=shuffle(TRAIT_KEYS.slice()).slice(0,3);
+      casList.push(d);
+    }
+    renderRoster();
+  };
+  $("casStart").onclick=startGame;
+  $("helpClose").onclick=()=>$("helpOverlay").classList.add("hidden");
+}
+
+/* =====================================================================
+   NEIGHBOURS + GAME START
+   ===================================================================== */
+function spawnHousehold(lotId,n){
+  const ln=pick(LAST_NAMES);
+  const made=[];
+  for(let i=0;i<n;i++){
+    const s=newSim({home:lotId,last:ln,full:false});
+    const L=LOTS[lotId];
+    const spot=findSpawn(L);
+    s.x=spot[0]; s.y=spot[1];
+    assignCareer(s,pick(CAREER_KEYS));
+    s.career.lv=rint(1,4);
+    for(const k of shuffle(SKILL_KEYS.slice()).slice(0,3)) s.skills[k].lv=rint(1,4);
+    G.sims.push(s); made.push(s);
+  }
+  for(const a of made) for(const b of made) if(a.id!==b.id){
+    const r=rel(a,b); r.met=true; r.fr=rint(35,75);
+    if(made.length===2&&Math.random()<0.7){ r.ro=rint(45,85); r.partner=true; }
+  }
+  return made;
+}
+function findSpawn(L){
+  for(let k=0;k<300;k++){
+    const x=L.x+rint(1,L.w-2), y=L.y+rint(1,L.h-2);
+    if(tileFree(x,y)&&!simAtTile(x,y)) return [x,y];
+  }
+  return [L.x+1,L.y+1];
+}
+function startGame(){
+  $("casOverlay").classList.add("hidden");
+  const ln=casList[0].last;
+  for(const d of casList){
+    const s=newSim({first:d.first,last:ln,look:d.look,traits:d.traits,asp:d.asp,player:true,home:0});
+    const spot=findSpawn(LOTS[0]);
+    s.x=spot[0]; s.y=spot[1];
+    G.sims.push(s);
+  }
+  const ps=playerSims();
+  for(const a of ps) for(const b of ps) if(a.id!==b.id){
+    const r=rel(a,b); r.met=true; r.fr=rint(45,70);
+    if(ps.length===2&&Math.random()<0.5){ r.ro=rint(35,60); }
+  }
+  spawnHousehold(1,rint(1,2));
+  spawnHousehold(2,rint(1,2));
+  G.sel=ps[0].id;
+  refreshFamStrip(); renderDock(); updateHUD();
+  centerOn(LOTS[0].x+LOTS[0].w/2, LOTS[0].y+LOTS[0].h/2);
+  diary(null,`The ${ln} household moved into 12 Willow Lane.`,"big","🏡");
+  toast("Welcome to Willow Lane. Press H for help.","big");
+  setTimeout(()=>toast("Nobody has a job yet — open the Career tab to pick one.",""),4600);
+  setSpeed(1);
+}
+
+/* =====================================================================
+   DAILY LIFE — bills, events, the clock
+   ===================================================================== */
+function payBills(){
+  let v=0;
+  for(const o of G.objs) if(o.lot===0) v+=CAT[o.key].cost||0;
+  let mult=1;
+  for(const s of playerSims()) for(const t of s.traits){ const d=traitDef(t); if(d&&d.bills) mult=Math.min(mult,d.bills); }
+  const bill=Math.round((70+v*0.021)*mult);
+  G.money-=bill;
+  toast("The bills arrived: "+money(bill), G.money<0?"bad":"");
+  diary(null,`Bills came to ${money(bill)}.`, G.money<0?"bad":"info","✉️");
+  if(G.money<0) for(const s of playerSims()) addMoodlet(s,"broke","Worried about money","tense",3,900);
+}
+const EVENTS=[
+  {w:3,f:()=>{ const n=G.sims.filter(s=>!s.player&&!s.atWork); if(!n.length) return false;
+    const v=pick(n); if(!startTravel(v,LOTS[0])) return false;
+    toast(simName(v)+" is popping round.","");
+    diary(null,`${fullName(v)} came by for a visit.`,"info","🚪"); return true; }},
+  {w:2,f:()=>{ const v=rint(120,420); G.money+=v;
+    toast("A cheque arrived: "+money(v),"good");
+    diary(null,`An unexpected cheque for ${money(v)} landed on the mat.`,"good","💷"); return true; }},
+  {w:2,f:()=>{ const keys=["plant","art","lamp2","rug","plant2"];
+    const L=LOTS[0];
+    for(let k=0;k<120;k++){ const x=L.x+rint(0,L.w-1), y=L.y+rint(0,L.h-1);
+      const key=pick(keys);
+      if(canPlaceObj(key,x,y,0)){ addObj(key,x,y,0); recomputeRooms();
+        toast("A parcel arrived: "+CAT[key].n,"good");
+        diary(null,`A parcel arrived — a free ${CAT[key].n.toLowerCase()}.`,"good","📦"); return true; } }
+    return false; }},
+  {w:2,f:()=>{ const brk=G.objs.filter(o=>o.lot===0&&CAT[o.key].breaks&&!o.broken);
+    if(!brk.length) return false;
+    const o=pick(brk); o.broken=true; o.wear=100; scoreRooms();
+    toast("Power surge — the "+CAT[o.key].n.toLowerCase()+" is broken.","bad");
+    diary(null,`A power surge knocked out the ${CAT[o.key].n.toLowerCase()}.`,"bad","⚡"); return true; }},
+  {w:3,f:()=>{ for(const s of G.sims) addMoodlet(s,"lovelyday","What a lovely day","happy",2,600);
+    toast("A beautiful morning on the lane.","good"); return true; }},
+  {w:2,f:()=>{ for(const s of playerSims()) addMoodlet(s,"chilly","Bit of a chill","uncomfortable",2,480);
+    diary(null,`A cold snap settled over Willow Lane.`,"bad","🥶"); return true; }}
+];
+function dailyEvent(){
+  if(Math.random()>0.55) return;
+  const tot=EVENTS.reduce((a,e)=>a+e.w,0);
+  let r=Math.random()*tot;
+  for(const e of EVENTS){ r-=e.w; if(r<=0){ e.f(); return; } }
+}
+
+/* =====================================================================
+   MAIN LOOP
+   ===================================================================== */
+const MINS_PER_SEC=[0,2,6,20];
+let lastT=0, lastDay=0, lastHour=0, hudAcc=0;
+function frame(now){
+  const dtReal=Math.min(0.06,(now-lastT)/1000); lastT=now;
+  if(G.speed>0 && G.sims.length){
+    let left=dtReal*MINS_PER_SEC[G.speed];
+    let guard=0;
+    while(left>0 && guard++<20){
+      const step=Math.min(left,2.5);
+      G.min+=step;
+      for(const s of G.sims) updateSim(s,step);
+      left-=step;
+    }
+    const d=dayNum();
+    if(d!==lastDay){
+      lastDay=d;
+      for(const s of G.sims){ if(s.career){ s.career.doneToday=false; s.career.missed=false; } }
+      G.billDue--;
+      if(G.billDue<=0){ G.billDue=7; payBills(); }
+      dailyEvent();
+      scoreRooms();
+    }
+    const h=Math.floor(G.min/60);
+    if(h!==lastHour){
+      lastHour=h;
+      for(const s of G.sims) checkAspiration(s);
+      scoreRooms();
+    }
+  }
+  render();
+  hudAcc+=dtReal;
+  if(hudAcc>0.17){ hudAcc=0; updateHUD();
+    if(dockTab!=="diary") renderDock();
+    refreshFamStrip(); }
+  requestAnimationFrame(frame);
+}
+
+/* =====================================================================
+   SAVE / LOAD
+   ===================================================================== */
+const SAVE_KEY="hearthside.save.v1";
+function saveGame(quiet){
+  try{
+    const d={
+      ter:Array.from(G.ter), flr:Array.from(G.flr), wN:Array.from(G.wN), wW:Array.from(G.wW),
+      objs:G.objs.map(o=>({id:o.id,key:o.key,x:o.x,y:o.y,dir:o.dir,wear:o.wear,broken:o.broken,
+                           meal:o.meal,dirty:o.dirty,lot:o.lot,bw:o.bw,bh:o.bh,col:o.col,ht:o.ht,em:o.em,seed:o.seed})),
+      nextObj:G.nextObj, nextSim:G.nextSim, money:G.money, min:G.min, billDue:G.billDue,
+      diary:G.diary.slice(-160), sel:G.sel, wallsUp:G.wallsUp,
+      sims:G.sims.map(s=>{
+        const c=Object.assign({},s);
+        c.act=null; c.path=null; c.allMoodlets=undefined;
+        return c;
+      })
+    };
+    localStorage.setItem(SAVE_KEY,JSON.stringify(d));
+    if(!quiet) toast("Saved.","good");
+    return true;
+  }catch(err){ if(!quiet) toast("Couldn't save (storage full?).","bad"); return false; }
+}
+function hasSave(){ try{ return !!localStorage.getItem(SAVE_KEY); }catch(e){ return false; } }
+function loadGame(){
+  let d;
+  try{ d=JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ return false; }
+  if(!d) return false;
+  generateWorld();
+  G.ter.set(d.ter); G.flr.set(d.flr); G.wN.set(d.wN); G.wW.set(d.wW);
+  G.objs=[]; G.objMap={}; G.occ.fill(-1);
+  for(const o of d.objs){
+    const ob=Object.assign({},o);
+    G.objs.push(ob); G.objMap[ob.id]=ob;
+    const w=ow(ob),h=oh(ob);
+    for(let j=0;j<h;j++) for(let i=0;i<w;i++) if(inB(ob.x+i,ob.y+j)) G.occ[idx(ob.x+i,ob.y+j)]=ob.id;
+  }
+  G.nextObj=d.nextObj; G.nextSim=d.nextSim; G.money=d.money; G.min=d.min;
+  G.billDue=d.billDue; G.diary=d.diary||[]; G.wallsUp=!!d.wallsUp;
+  G.sims=d.sims.map(s=>{ const c=Object.assign({},s); c.act=null; c.path=null; c.queue=c.queue||[]; return c; });
+  G.sel=d.sel||(G.sims.find(s=>s.player)||{}).id;
+  recomputeRooms();
+  lastDay=dayNum(); lastHour=Math.floor(G.min/60);
+  refreshFamStrip(); renderDock(); updateHUD();
+  const s=G.sims.find(x=>x.id===G.sel);
+  centerOn(s?s.x:LOTS[0].x+7, s?s.y:LOTS[0].y+6);
+  return true;
+}
+
+/* =====================================================================
+   BOOT
+   ===================================================================== */
+function boot(){
+  cv=$("cv"); ctx=cv.getContext("2d");
+  resize(); window.addEventListener("resize",resize);
+  generateWorld();
+  setupInput(); setupCAS();
+  $("btnLive").onclick=()=>setMode("live");
+  $("btnBuild").onclick=()=>setMode("build");
+  $("btnBuy").onclick=()=>setMode("buy");
+  $("btnWalls").onclick=()=>{ G.wallsUp=!G.wallsUp; if(G.mode==="build") buildPalette(); };
+  $("btnSave").onclick=()=>saveGame();
+  $("btnHelp").onclick=()=>$("helpOverlay").classList.toggle("hidden");
+  document.querySelectorAll(".spd button").forEach(b=>b.onclick=()=>setSpeed(+b.dataset.s));
+  document.querySelectorAll("#docktabs button").forEach(b=>b.onclick=()=>{
+    dockTab=b.dataset.t;
+    document.querySelectorAll("#docktabs button").forEach(x=>x.classList.toggle("on",x===b));
+    renderDock();
+  });
+  setMode("live");
+  centerOn(LOTS[0].x+LOTS[0].w/2, LOTS[0].y+LOTS[0].h/2);
+
+  if(hasSave() && confirm("Continue your saved game on Willow Lane?\n\n(Cancel to start a new household.)")){
+    if(!loadGame()) openCAS();
+  } else openCAS();
+
+  setInterval(()=>{ if(G.sims.length) saveGame(true); }, 60000);
+  lastT=performance.now();
+  requestAnimationFrame(frame);
+}
+window.addEventListener("load",boot);
+</script>
+</body>
+</html>
