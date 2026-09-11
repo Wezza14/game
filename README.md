@@ -4,6 +4,10 @@ A polished, single-file **isometric island trading-port city builder** with a ri
 
 **Play it:** just open [`index.html`](index.html) in any modern browser. No build step, no dependencies.
 
+> 🧱 **Also in this repo:** [**Block Blitz**](block-blitz/) — a single-file 8×8
+> block puzzle (drag pieces, clear rows & columns, chain combos).
+> Open [`block-blitz/index.html`](block-blitz/index.html) to play.
+
 ## 🎯 Goal
 
 Grow your home island from a humble **Outpost** into a thriving **Metropolis**, then explore and settle the whole archipelago. Hit all four victory targets:

@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1040">
+<title>Block Blitz</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Baloo 2",
+                "Trebuchet MS",system-ui,-apple-system,sans-serif;
+    color:#fff;
+    background:
+      radial-gradient(115% 80% at 50% -10%, #5b37c9 0%, #3a1f8f 34%, #241353 64%, #140c31 100%),
+      #140c31;
+    -webkit-user-select:none;user-select:none;
+    touch-action:none;
+    overscroll-behavior:none;
+  }
+  /* soft drifting glows behind everything */
+  body::before,body::after{
+    content:"";position:fixed;border-radius:50%;pointer-events:none;filter:blur(60px);opacity:.5;
+  }
+  body::before{width:60vmin;height:60vmin;left:-18vmin;top:8vmin;
+    background:radial-gradient(circle,#7b4dff,transparent 70%);animation:drift1 19s ease-in-out infinite}
+  body::after{width:52vmin;height:52vmin;right:-16vmin;bottom:4vmin;
+    background:radial-gradient(circle,#ff4fa3,transparent 70%);animation:drift2 23s ease-in-out infinite}
+  @keyframes drift1{0%,100%{transform:translate(0,0)}50%{transform:translate(6vmin,10vmin)}}
+  @keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-7vmin,-8vmin)}}
+  @media (prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+
+  #app{position:relative;height:100%;display:flex;flex-direction:column;
+       max-width:620px;margin:0 auto;
+       padding:calc(env(safe-area-inset-top) + 6px) 12px calc(env(safe-area-inset-bottom) + 6px)}
+
+  #hud{flex:0 0 auto}
+  .topline{display:flex;align-items:center;gap:8px;height:38px}
+  .pill{display:flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:999px;
+        background:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 6px rgba(0,0,0,.25);
+        font-weight:800;font-size:15px;letter-spacing:.2px;white-space:nowrap}
+  .pill .ico{font-size:15px;line-height:1}
+  .spacer{flex:1}
+  .iconbtn{width:34px;height:34px;border:0;border-radius:11px;cursor:pointer;
+           background:rgba(255,255,255,.12);color:#fff;font-size:16px;line-height:1;
+           box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 6px rgba(0,0,0,.25);
+           display:grid;place-items:center;transition:transform .12s,background .12s}
+  .iconbtn:hover{background:rgba(255,255,255,.2)}
+  .iconbtn:active{transform:scale(.9)}
+  .iconbtn.off{opacity:.45}
+
+  .scorewrap{text-align:center;margin-top:2px;position:relative;height:58px}
+  #score{font-size:46px;font-weight:900;line-height:1;letter-spacing:-1px;
+         text-shadow:0 3px 0 rgba(0,0,0,.28),0 0 26px rgba(150,110,255,.6);
+         font-variant-numeric:tabular-nums}
+  #combo{position:absolute;left:50%;top:46px;transform:translateX(-50%);
+         font-size:13px;font-weight:900;letter-spacing:1.6px;color:#ffd93d;
+         text-shadow:0 2px 0 rgba(0,0,0,.35);opacity:0;transition:opacity .2s}
+  #combo.on{opacity:1}
+
+  #stage{flex:1 1 auto;position:relative;min-height:0}
+  #game{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+
+  /* ---- modal ---- */
+  #overlay{position:fixed;inset:0;display:none;place-items:center;padding:20px;z-index:20;
+           background:rgba(10,6,28,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #overlay.on{display:grid;animation:fade .22s ease-out}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .card{width:100%;max-width:340px;text-align:center;padding:26px 22px 22px;border-radius:26px;
+        background:linear-gradient(180deg,#4b2da8,#301a72);
+        box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 20px 50px rgba(0,0,0,.5);
+        animation:pop .28s cubic-bezier(.2,1.5,.4,1)}
+  @keyframes pop{from{transform:scale(.82);opacity:0}to{transform:scale(1);opacity:1}}
+  .card h2{font-size:28px;font-weight:900;letter-spacing:.4px;margin-bottom:4px}
+  .card p{font-size:14px;opacity:.8;margin-bottom:16px}
+  .statrow{display:flex;gap:10px;margin-bottom:18px}
+  .stat{flex:1;padding:11px 6px;border-radius:16px;background:rgba(0,0,0,.24)}
+  .stat b{display:block;font-size:25px;font-weight:900;font-variant-numeric:tabular-nums}
+  .stat span{font-size:10px;letter-spacing:1.3px;opacity:.7;font-weight:800}
+  .btn{display:block;width:100%;border:0;cursor:pointer;padding:14px;border-radius:16px;
+       font-family:inherit;font-size:17px;font-weight:900;letter-spacing:.4px;color:#fff;
+       background:linear-gradient(180deg,#ffb03a,#f6821f);
+       box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 5px 0 #b4540c;
+       transition:transform .08s,box-shadow .08s}
+  .btn:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 1px 0 #b4540c}
+  .btn.ghost{margin-top:10px;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+             font-size:15px}
+  .btn.ghost:active{transform:translateY(2px)}
+  #newbest{font-size:13px;font-weight:900;color:#ffd93d;letter-spacing:1.4px;margin-bottom:10px;display:none}
+  #newbest.on{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="topline">
+      <div class="pill"><span class="ico">&#127942;</span><span id="best">0</span></div>
+      <div class="spacer"></div>
+      <button class="iconbtn" id="btnSound" aria-label="Toggle sound" title="Sound (M)">&#128266;</button>
+      <button class="iconbtn" id="btnNew" aria-label="New game" title="New game (R)">&#8635;</button>
+    </div>
+    <div class="scorewrap">
+      <div id="score">0</div>
+      <div id="combo"></div>
+    </div>
+  </header>
+  <div id="stage"><canvas id="game"></canvas></div>
+</div>
+
+<div id="overlay" role="dialog" aria-modal="true">
+  <div class="card">
+    <div id="newbest">&#11088; NEW BEST &#11088;</div>
+    <h2 id="mTitle">Game Over</h2>
+    <p id="mText">No more moves left!</p>
+    <div class="statrow">
+      <div class="stat"><b id="mScore">0</b><span>SCORE</span></div>
+      <div class="stat"><b id="mBest">0</b><span>BEST</span></div>
+    </div>
+    <button class="btn" id="mPrimary">Play Again</button>
+    <button class="btn ghost" id="mSecondary">Cancel</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* =========================================================================
+   Block Blitz — an 8x8 drag-and-drop block puzzle.
+   Single file, zero dependencies. Everything below is vanilla JS + canvas.
+   ========================================================================= */
+
+/* ------------------------------ config --------------------------------- */
+var COLS = 8, ROWS = 8, TRAY = 3;
+var STORE = 'blockblitz.save.v1';
+
+var PALETTE = [
+  '#ff5d6c', '#ff9f2e', '#ffd93d', '#4ed964',
+  '#2ec7f0', '#5b6cff', '#b45cff', '#ff5ec4'
+];
+
+/* Shape library: [spawn weight, rows]. No rotation in-game (like the
+   original) — every orientation that can appear is listed explicitly. */
+var SHAPES = [
+  [5,  ['X']],
+  [9,  ['XX']],
+  [9,  ['X','X']],
+  [9,  ['XXX']],
+  [9,  ['X','X','X']],
+  [6,  ['XXXX']],
+  [6,  ['X','X','X','X']],
+  [3,  ['XXXXX']],
+  [3,  ['X','X','X','X','X']],
+  [9,  ['XX','XX']],
+  [2,  ['XXX','XXX','XXX']],
+  [4,  ['XXX','XXX']],
+  [4,  ['XX','XX','XX']],
+  [7,  ['XX','X.']],
+  [7,  ['XX','.X']],
+  [7,  ['X.','XX']],
+  [7,  ['.X','XX']],
+  [3,  ['X..','X..','XXX']],
+  [3,  ['XXX','X..','X..']],
+  [3,  ['XXX','..X','..X']],
+  [3,  ['..X','..X','XXX']],
+  [3,  ['.XX','XX.']],
+  [3,  ['XX.','.XX']],
+  [3,  ['X.','XX','.X']],
+  [3,  ['.X','XX','X.']]
+];
+
+/* pre-compile shapes into cell lists */
+var SHAPE_DATA = SHAPES.map(function(def, i){
+  var rows = def[1], cells = [];
+  for (var r = 0; r < rows.length; r++)
+    for (var c = 0; c < rows[r].length; c++)
+      if (rows[r][c] === 'X') cells.push([r, c]);
+  return {
+    id: i,
+    cells: cells,
+    h: rows.length,
+    w: Math.max.apply(null, rows.map(function(s){ return s.length; })),
+    n: cells.length,
+    weight: def[0]
+  };
+});
+var TOTAL_WEIGHT = SHAPE_DATA.reduce(function(a, s){ return a + s.weight; }, 0);
+
+/* ------------------------------- state --------------------------------- */
+var board  = new Int8Array(ROWS * COLS).fill(-1); // -1 empty, else palette index
+var pop    = new Float32Array(ROWS * COLS);       // per-cell "just placed" anim
+var tray   = [null, null, null];
+var score = 0, best = 0, combo = 0, shownScore = 0;
+var gameOver = false, muted = false;
+
+var clearing = [];   // {x,y,size,ci,t}
+var parts    = [];   // particles
+var floats   = [];   // floating score / praise text
+var shake = 0, comboFlash = 0;
+
+var drag = null;     // active drag
+var flyBack = null;  // piece animating home after an illegal drop
+
+/* ------------------------------ elements ------------------------------- */
+var canvas = document.getElementById('game');
+var ctx    = canvas.getContext('2d');
+var elScore = document.getElementById('score');
+var elBest  = document.getElementById('best');
+var elCombo = document.getElementById('combo');
+var overlay = document.getElementById('overlay');
+
+/* ------------------------------- helpers ------------------------------- */
+function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+function lerp(a, b, t){ return a + (b - a) * t; }
+function easeOut(t){ return 1 - Math.pow(1 - t, 3); }
+
+/* mix a hex colour toward white (amt>0) or black (amt<0) */
+var shadeCache = {};
+function shade(hex, amt){
+  var key = hex + amt;
+  if (shadeCache[key]) return shadeCache[key];
+  var n = parseInt(hex.slice(1), 16);
+  var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  var t = amt < 0 ? 0 : 255, p = Math.abs(amt);
+  r = Math.round(lerp(r, t, p)); g = Math.round(lerp(g, t, p)); b = Math.round(lerp(b, t, p));
+  return (shadeCache[key] = 'rgb(' + r + ',' + g + ',' + b + ')');
+}
+
+function roundRect(x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y,     x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x,     y + h, r);
+  ctx.arcTo(x,     y + h, x,     y,     r);
+  ctx.arcTo(x,     y,     x + w, y,     r);
+  ctx.closePath();
+}
+
+/* ------------------------------- layout -------------------------------- */
+var L = { w:0, h:0, cell:0, bx:0, by:0, size:0, trayCell:0, slots:[], landscape:false };
+var dpr = 1;
+
+function resize(){
+  var stage = document.getElementById('stage');
+  var w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  // A canvas is a replaced element: without an explicit CSS size it falls back
+  // to its intrinsic (backing-store) size and ignores the `inset:0` stretch.
+  canvas.style.width  = w + 'px';
+  canvas.style.height = h + 'px';
+  canvas.width  = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+
+  var pad = Math.min(w, h) * 0.035;
+  var availW = w - pad * 2, availH = h - pad * 2;
+
+  // Wide-and-short screens put the tray beside the board instead of under it,
+  // so the board doesn't get squeezed into the short axis.
+  var landscape = (w / h) > 1.25;
+  var size, gap, trayThick, total, i;
+
+  if (landscape){
+    size = Math.min(availH, availW / 1.42, 540);
+    gap = size * 0.09;
+    trayThick = size * 0.32;
+    total = size + gap + trayThick;
+    L.bx = (w - total) / 2;
+    L.by = (h - size) / 2;
+  } else {
+    // board : gap : tray  =  1 : 0.07 : 0.30
+    size = Math.min(availW, availH / 1.37, 540);
+    gap = size * 0.07;
+    trayThick = size * 0.30;
+    total = size + gap + trayThick;
+    L.bx = (w - size) / 2;
+    L.by = (h - total) / 2 + pad * 0.2;
+  }
+
+  L.w = w; L.h = h;
+  L.size = size;
+  L.cell = size / COLS;
+  L.trayCell = L.cell * 0.56;
+  L.landscape = landscape;
+
+  L.slots = [];
+  for (i = 0; i < TRAY; i++){
+    if (landscape){
+      L.slots.push({ x: L.bx + size + gap, y: L.by + i * (size / TRAY),
+                     w: trayThick, h: size / TRAY });
+    } else {
+      L.slots.push({ x: L.bx + i * (size / TRAY), y: L.by + size + gap,
+                     w: size / TRAY, h: trayThick });
+    }
+  }
+}
+window.addEventListener('resize', resize);
+
+/* --------------------------- board queries ------------------------------ */
+function at(r, c){ return board[r * COLS + c]; }
+
+function canPlace(p, r0, c0){
+  for (var i = 0; i < p.cells.length; i++){
+    var r = r0 + p.cells[i][0], c = c0 + p.cells[i][1];
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
+    if (board[r * COLS + c] >= 0) return false;
+  }
+  return true;
+}
+
+function fitsAnywhere(p){
+  for (var r = 0; r <= ROWS - p.h; r++)
+    for (var c = 0; c <= COLS - p.w; c++)
+      if (canPlace(p, r, c)) return true;
+  return false;
+}
+
+/* rows/cols that would be completed if p were dropped at (r0,c0) */
+function previewLines(p, r0, c0){
+  var tmp = new Int8Array(board);
+  for (var i = 0; i < p.cells.length; i++)
+    tmp[(r0 + p.cells[i][0]) * COLS + (c0 + p.cells[i][1])] = 1;
+  var rows = [], cols = [], r, c, full;
+  for (r = 0; r < ROWS; r++){
+    full = true;
+    for (c = 0; c < COLS; c++) if (tmp[r * COLS + c] < 0){ full = false; break; }
+    if (full) rows.push(r);
+  }
+  for (c = 0; c < COLS; c++){
+    full = true;
+    for (r = 0; r < ROWS; r++) if (tmp[r * COLS + c] < 0){ full = false; break; }
+    if (full) cols.push(c);
+  }
+  return { rows: rows, cols: cols };
+}
+
+/* ----------------------------- piece spawn ------------------------------ */
+function randomShape(){
+  var t = Math.random() * TOTAL_WEIGHT;
+  for (var i = 0; i < SHAPE_DATA.length; i++){
+    t -= SHAPE_DATA[i].weight;
+    if (t <= 0) return SHAPE_DATA[i];
+  }
+  return SHAPE_DATA[0];
+}
+
+function makePiece(shape, color){
+  return {
+    id: shape.id, cells: shape.cells, w: shape.w, h: shape.h, n: shape.n,
+    color: color === undefined ? (Math.random() * PALETTE.length) | 0 : color
+  };
+}
+
+/* Refill the tray. Retries so that at least one of the three pieces is
+   actually playable on the current board — keeps the game fair instead of
+   ending you on a coin flip. */
+function refillTray(){
+  for (var attempt = 0; attempt < 80; attempt++){
+    var set = [makePiece(randomShape()), makePiece(randomShape()), makePiece(randomShape())];
+    if (attempt === 79 || set.some(fitsAnywhere)){ tray = set; return; }
+  }
+}
+
+/* =========================== drawing routines =========================== */
+
+/* A single candy block: dark base, vertical gradient body, glossy top. */
+function drawBlock(x, y, s, ci, alpha, scale){
+  if (alpha === undefined) alpha = 1;
+  if (scale === undefined) scale = 1;
+  if (alpha <= 0.005 || scale <= 0.02) return;
+
+  if (scale !== 1){
+    var d = s * (1 - scale) / 2;
+    x += d; y += d; s *= scale;
+  }
+  var inset = s * 0.055;
+  var X = x + inset, Y = y + inset, S = s - inset * 2;
+  if (S <= 0) return;
+
+  var col = PALETTE[ci] || PALETTE[0];
+  var r = S * 0.26;
+
+  ctx.globalAlpha = alpha;
+
+  // dark base peeking out the bottom gives the block thickness
+  roundRect(X, Y + S * 0.07, S, S * 0.93, r);
+  ctx.fillStyle = shade(col, -0.42);
+  ctx.fill();
+
+  // body
+  var g = ctx.createLinearGradient(X, Y, X, Y + S);
+  g.addColorStop(0,    shade(col,  0.30));
+  g.addColorStop(0.48, col);
+  g.addColorStop(1,    shade(col, -0.16));
+  roundRect(X, Y, S, S * 0.92, r);
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  // gloss highlight
+  roundRect(X + S * 0.14, Y + S * 0.1, S * 0.72, S * 0.28, S * 0.13);
+  ctx.fillStyle = 'rgba(255,255,255,0.30)';
+  ctx.fill();
+
+  ctx.globalAlpha = 1;
+}
+
+function drawEmptyCell(x, y, s){
+  var inset = s * 0.055;
+  roundRect(x + inset, y + inset, s - inset * 2, s - inset * 2, (s - inset * 2) * 0.26);
+  ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  ctx.fill();
+}
+
+function drawBoard(){
+  var pad = L.cell * 0.14;
+  roundRect(L.bx - pad, L.by - pad, L.size + pad * 2, L.size + pad * 2, L.cell * 0.42);
+  ctx.fillStyle = 'rgba(12,6,38,0.36)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = Math.max(1, L.cell * 0.035);
+  ctx.stroke();
+
+  for (var r = 0; r < ROWS; r++)
+    for (var c = 0; c < COLS; c++)
+      if (at(r, c) < 0) drawEmptyCell(L.bx + c * L.cell, L.by + r * L.cell, L.cell);
+}
+
+function drawPlacedBlocks(){
+  for (var r = 0; r < ROWS; r++){
+    for (var c = 0; c < COLS; c++){
+      var i = r * COLS + c, v = board[i];
+      if (v < 0) continue;
+      // pop animation: overshoot slightly then settle
+      var p = pop[i], sc = 1;
+      if (p > 0){
+        var t = 1 - p;                       // 0 -> 1
+        sc = 0.55 + 0.45 * easeOut(t) + Math.sin(t * Math.PI) * 0.12;
+      }
+      drawBlock(L.bx + c * L.cell, L.by + r * L.cell, L.cell, v, 1, sc);
+    }
+  }
+}
+
+function drawClearing(){
+  for (var i = 0; i < clearing.length; i++){
+    var k = clearing[i], t = clamp(k.t / 0.26, 0, 1);
+    drawBlock(k.x, k.y, L.cell, k.ci, 1 - t, 1 + t * 0.45);
+  }
+}
+
+/* translucent preview of where the held piece will land */
+function drawGhost(){
+  if (!drag || !drag.valid) return;
+  var p = drag.piece, r0 = drag.row, c0 = drag.col;
+  var pl = previewLines(p, r0, c0);
+  var i, r, c;
+
+  // glow the lines that are about to clear
+  if (pl.rows.length || pl.cols.length){
+    var pulse = 0.16 + Math.sin(performance.now() / 130) * 0.06;
+    ctx.fillStyle = 'rgba(255,255,255,' + pulse + ')';
+    for (i = 0; i < pl.rows.length; i++){
+      roundRect(L.bx, L.by + pl.rows[i] * L.cell, L.size, L.cell, L.cell * 0.26);
+      ctx.fill();
+    }
+    for (i = 0; i < pl.cols.length; i++){
+      roundRect(L.bx + pl.cols[i] * L.cell, L.by, L.cell, L.size, L.cell * 0.26);
+      ctx.fill();
+    }
+  }
+
+  // landing footprint
+  for (i = 0; i < p.cells.length; i++){
+    r = r0 + p.cells[i][0]; c = c0 + p.cells[i][1];
+    drawBlock(L.bx + c * L.cell, L.by + r * L.cell, L.cell, p.color, 0.42, 0.94);
+  }
+}
+
+/* tray slot geometry, shared by drawing and hit-testing */
+function slotRect(i){ return L.slots[i]; }
+function trayPieceOrigin(i, p, cellSize){
+  var s = slotRect(i);
+  return {
+    x: s.x + (s.w - p.w * cellSize) / 2,
+    y: s.y + (s.h - p.h * cellSize) / 2
+  };
+}
+
+function drawPiece(p, x, y, cellSize, alpha){
+  for (var i = 0; i < p.cells.length; i++)
+    drawBlock(x + p.cells[i][1] * cellSize, y + p.cells[i][0] * cellSize, cellSize, p.color, alpha, 1);
+}
+
+function drawTray(){
+  for (var i = 0; i < TRAY; i++){
+    var p = tray[i];
+    if (!p) continue;
+    if (drag && drag.slot === i) continue;      // it's in the player's hand
+    var playable = !gameOver && fitsAnywhere(p);
+    var o = trayPieceOrigin(i, p, L.trayCell);
+    drawPiece(p, o.x, o.y, L.trayCell, playable ? 1 : 0.34);
+  }
+}
+
+function drawDragged(){
+  if (!drag) return;
+  var p = drag.piece, s = drag.s;
+  var o = dragOrigin(s);
+  // soft drop shadow under the held piece
+  ctx.save();
+  ctx.globalAlpha = 0.25;
+  ctx.fillStyle = '#000';
+  for (var i = 0; i < p.cells.length; i++){
+    roundRect(o.x + p.cells[i][1] * s + s * 0.1, o.y + p.cells[i][0] * s + s * 0.22,
+              s * 0.8, s * 0.8, s * 0.26);
+    ctx.fill();
+  }
+  ctx.restore();
+  drawPiece(p, o.x, o.y, s, 1);
+}
+
+function drawFlyBack(){
+  if (!flyBack) return;
+  var t = easeOut(clamp(flyBack.t / 0.18, 0, 1));
+  var s = lerp(flyBack.s0, L.trayCell, t);
+  var o = trayPieceOrigin(flyBack.slot, flyBack.piece, s);
+  var x = lerp(flyBack.x0, o.x, t), y = lerp(flyBack.y0, o.y, t);
+  drawPiece(flyBack.piece, x, y, s, 1);
+}
+
+function drawParticles(){
+  for (var i = 0; i < parts.length; i++){
+    var q = parts[i], a = clamp(q.life / q.max, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(q.x, q.y);
+    ctx.rotate(q.rot);
+    ctx.fillStyle = PALETTE[q.ci];
+    var s = q.size * (0.35 + a * 0.65);
+    roundRect(-s / 2, -s / 2, s, s, s * 0.3);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawFloats(){
+  for (var i = 0; i < floats.length; i++){
+    var f = floats[i];
+    var t = clamp(f.t / f.max, 0, 1);
+    var a = t < 0.15 ? t / 0.15 : 1 - Math.pow((t - 0.15) / 0.85, 2.2);
+    var sc = f.big ? (0.7 + easeOut(Math.min(t * 5, 1)) * 0.55) : 1;
+    ctx.save();
+    ctx.globalAlpha = clamp(a, 0, 1);
+    ctx.translate(f.x, f.y - t * L.cell * 1.7);
+    ctx.scale(sc, sc);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 ' + Math.round(L.cell * (f.big ? 0.62 : 0.46)) + 'px ' +
+               'ui-rounded, "SF Pro Rounded", "Trebuchet MS", system-ui, sans-serif';
+    ctx.lineWidth = L.cell * 0.14;
+    ctx.strokeStyle = 'rgba(20,8,50,0.75)';
+    ctx.lineJoin = 'round';
+    ctx.strokeText(f.text, 0, 0);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, 0, 0);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ============================ sound (WebAudio) ========================== */
+var actx = null;
+function audio(){
+  if (muted) return null;
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  } catch (e){ return null; }
+}
+function tone(freq, dur, type, vol, slideTo, delay){
+  var a = audio(); if (!a) return;
+  var t0 = a.currentTime + (delay || 0);
+  var osc = a.createOscillator(), g = a.createGain();
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(a.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.03);
+}
+var sfx = {
+  pick:  function(){ tone(660, 0.07, 'sine', 0.07); },
+  drop:  function(){ tone(180, 0.11, 'triangle', 0.13, 110); },
+  deny:  function(){ tone(150, 0.12, 'sawtooth', 0.06, 90); },
+  clear: function(lines, comboN){
+    var scale = [523.25, 659.25, 783.99, 987.77, 1174.66, 1396.91];
+    var start = Math.min(comboN - 1, 3);
+    var count = Math.min(2 + lines, 6);
+    for (var i = 0; i < count; i++)
+      tone(scale[Math.min(start + i, scale.length - 1)], 0.16, 'triangle', 0.13, null, i * 0.055);
+  },
+  over:  function(){
+    [440, 349.23, 293.66, 220].forEach(function(f, i){
+      tone(f, 0.3, 'triangle', 0.12, null, i * 0.14);
+    });
+  }
+};
+
+/* ============================== effects ================================= */
+function spawnParticles(x, y, ci, amount){
+  for (var i = 0; i < amount; i++){
+    var ang = Math.random() * Math.PI * 2;
+    var sp  = L.cell * (0.6 + Math.random() * 2.2);
+    parts.push({
+      x: x, y: y,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp - L.cell * 1.6,
+      size: L.cell * (0.12 + Math.random() * 0.2),
+      ci: ci, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 12,
+      life: 0.5 + Math.random() * 0.45, max: 0.95
+    });
+  }
+}
+function addFloat(text, x, y, color, big){
+  floats.push({ text: text, x: x, y: y, color: color, big: !!big, t: 0, max: big ? 1.15 : 0.9 });
+}
+
+var PRAISE = ['', 'Nice!', 'Great!', 'Excellent!', 'Amazing!', 'Incredible!', 'Unstoppable!'];
+
+/* ============================ core gameplay ============================= */
+function placePiece(p, r0, c0){
+  var i, r, c, idx;
+
+  for (i = 0; i < p.cells.length; i++){
+    r = r0 + p.cells[i][0]; c = c0 + p.cells[i][1];
+    idx = r * COLS + c;
+    board[idx] = p.color;
+    pop[idx] = 1;
+  }
+  score += p.n;
+  sfx.drop();
+
+  /* find completed lines */
+  var fullRows = [], fullCols = [], full;
+  for (r = 0; r < ROWS; r++){
+    full = true;
+    for (c = 0; c < COLS; c++) if (at(r, c) < 0){ full = false; break; }
+    if (full) fullRows.push(r);
+  }
+  for (c = 0; c < COLS; c++){
+    full = true;
+    for (r = 0; r < ROWS; r++) if (at(r, c) < 0){ full = false; break; }
+    if (full) fullCols.push(c);
+  }
+  var lines = fullRows.length + fullCols.length;
+
+  if (lines > 0){
+    combo++;
+    var cells = {};
+    for (i = 0; i < fullRows.length; i++)
+      for (c = 0; c < COLS; c++) cells[fullRows[i] * COLS + c] = 1;
+    for (i = 0; i < fullCols.length; i++)
+      for (r = 0; r < ROWS; r++) cells[r * COLS + fullCols[i]] = 1;
+
+    var keys = Object.keys(cells), sumX = 0, sumY = 0;
+    for (i = 0; i < keys.length; i++){
+      idx = +keys[i];
+      r = (idx / COLS) | 0; c = idx % COLS;
+      var x = L.bx + c * L.cell, y = L.by + r * L.cell;
+      var ci = board[idx] < 0 ? p.color : board[idx];
+      clearing.push({ x: x, y: y, ci: ci, t: 0 });
+      spawnParticles(x + L.cell / 2, y + L.cell / 2, ci, 7);
+      board[idx] = -1;
+      pop[idx] = 0;
+      sumX += x + L.cell / 2; sumY += y + L.cell / 2;
+    }
+
+    var mult = Math.min(combo, 10);
+    var pts  = 10 * lines * lines * mult;
+    score += pts;
+
+    var cx = sumX / keys.length, cy = sumY / keys.length;
+    addFloat('+' + pts, cx, cy, '#fff');
+    if (lines >= 2 || combo >= 2){
+      var label = combo >= 2 ? 'COMBO x' + combo : PRAISE[Math.min(lines, PRAISE.length - 1)];
+      addFloat(label, cx, cy - L.cell * 0.75, '#ffd93d', true);
+    }
+    comboFlash = 1.4;
+    shake = Math.min(1, 0.35 + lines * 0.25);
+    sfx.clear(lines, combo);
+  } else {
+    combo = 0;
+  }
+
+  if (score > best){ best = score; elBest.textContent = best; }
+}
+
+function afterPlacement(){
+  if (!tray[0] && !tray[1] && !tray[2]) refillTray();
+
+  var alive = tray.some(function(p){ return p && fitsAnywhere(p); });
+  if (!alive){
+    gameOver = true;
+    save();
+    setTimeout(endGame, 620);
+  } else {
+    save();
+  }
+}
+
+function endGame(){
+  sfx.over();
+  var isBest = score > 0 && score >= best;
+  document.getElementById('newbest').classList.toggle('on', isBest);
+  document.getElementById('mTitle').textContent = 'Game Over';
+  document.getElementById('mText').textContent  = 'No room left for any piece.';
+  document.getElementById('mScore').textContent = score;
+  document.getElementById('mBest').textContent  = best;
+  document.getElementById('mPrimary').textContent = 'Play Again';
+  document.getElementById('mSecondary').style.display = 'none';
+  modalAction = newGame;
+  overlay.classList.add('on');
+}
+
+function newGame(){
+  board.fill(-1); pop.fill(0);
+  clearing.length = 0; parts.length = 0; floats.length = 0;
+  score = 0; shownScore = 0; combo = 0; comboFlash = 0; shake = 0;
+  gameOver = false; drag = null; flyBack = null;
+  refillTray();
+  elScore.textContent = '0';
+  overlay.classList.remove('on');
+  save();
+}
+
+/* ============================== persistence ============================= */
+function save(){
+  try {
+    localStorage.setItem(STORE, JSON.stringify({
+      board: Array.from(board),
+      tray: tray.map(function(p){ return p ? [p.id, p.color] : null; }),
+      score: score, best: best, combo: combo, over: gameOver, muted: muted
+    }));
+  } catch (e){}
+}
+
+function load(){
+  var raw;
+  try { raw = localStorage.getItem(STORE); } catch (e){ return false; }
+  if (!raw) return false;
+  try {
+    var d = JSON.parse(raw);
+    best  = d.best  || 0;
+    muted = !!d.muted;
+    if (!d.board || d.board.length !== ROWS * COLS || d.over) return false;
+    for (var i = 0; i < board.length; i++) board[i] = d.board[i];
+    tray = (d.tray || []).map(function(t){
+      return t ? makePiece(SHAPE_DATA[t[0]], t[1]) : null;
+    });
+    while (tray.length < TRAY) tray.push(null);
+    score = d.score || 0;
+    combo = d.combo || 0;
+    shownScore = score;
+    return true;
+  } catch (e){ return false; }
+}
+
+/* ============================ input / dragging ========================== */
+var usingTouch = false;
+
+function pointerPos(e){
+  var rect = canvas.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+/* Where the held piece's top-left corner sits on screen, for cell size s.
+   The grab point stays under the finger as the piece grows from tray size
+   to full board size, and the whole piece is lifted clear of the finger. */
+function dragOrigin(s){
+  var k = s / L.trayCell;
+  var lift = drag.lift * (s / L.cell);
+  var cx = drag.px - drag.grabDX * k;
+  var cy = drag.py - drag.grabDY * k - lift;
+  return { x: cx - drag.piece.w * s / 2, y: cy - drag.piece.h * s / 2 };
+}
+
+function updateDragTarget(){
+  var o = dragOrigin(L.cell);
+  var col = Math.round((o.x - L.bx) / L.cell);
+  var row = Math.round((o.y - L.by) / L.cell);
+  drag.row = row; drag.col = col;
+  drag.valid = canPlace(drag.piece, row, col);
+}
+
+function hitTray(pt){
+  for (var i = 0; i < TRAY; i++){
+    if (!tray[i]) continue;
+    var s = slotRect(i);
+    // generous hit area — the visual piece is smaller than its slot
+    var m = Math.min(s.w, s.h) * 0.16;
+    if (pt.x >= s.x - m && pt.x <= s.x + s.w + m &&
+        pt.y >= s.y - m && pt.y <= s.y + s.h + m) return i;
+  }
+  return -1;
+}
+
+function onDown(e){
+  if (gameOver || overlay.classList.contains('on')) return;
+  usingTouch = (e.pointerType === 'touch' || e.pointerType === 'pen');
+  var pt = pointerPos(e);
+  var slot = hitTray(pt);
+  if (slot < 0) return;
+  var p = tray[slot];
+  if (!fitsAnywhere(p)){ sfx.deny(); return; }
+
+  var o = trayPieceOrigin(slot, p, L.trayCell);
+  var cx = o.x + p.w * L.trayCell / 2;
+  var cy = o.y + p.h * L.trayCell / 2;
+
+  drag = {
+    piece: p, slot: slot,
+    px: pt.x, py: pt.y,
+    grabDX: pt.x - cx, grabDY: pt.y - cy,
+    s: L.trayCell,
+    lift: usingTouch ? L.cell * 1.25 : L.cell * 0.42,
+    row: 0, col: 0, valid: false
+  };
+  updateDragTarget();
+  sfx.pick();
+  try { canvas.setPointerCapture(e.pointerId); } catch (err){}
+  e.preventDefault();
+}
+
+function onMove(e){
+  if (!drag) return;
+  var pt = pointerPos(e);
+  drag.px = pt.x; drag.py = pt.y;
+  updateDragTarget();
+  e.preventDefault();
+}
+
+/* Compute the origin BEFORE clearing `drag` — dragOrigin() reads it. */
+function releaseDrag(e){
+  if (!drag) return;
+  var d = drag;
+  var o = dragOrigin(d.s);
+  drag = null;
+
+  if (d.valid){
+    tray[d.slot] = null;
+    placePiece(d.piece, d.row, d.col);
+    afterPlacement();
+  } else {
+    flyBack = { piece: d.piece, slot: d.slot, x0: o.x, y0: o.y, s0: d.s, t: 0 };
+    sfx.deny();
+  }
+  if (e) e.preventDefault();
+}
+
+canvas.addEventListener('pointerdown', onDown);
+canvas.addEventListener('pointermove', onMove);
+canvas.addEventListener('pointerup', releaseDrag);
+canvas.addEventListener('pointercancel', releaseDrag);
+
+/* ============================== main loop =============================== */
+var last = performance.now();
+
+function frame(now){
+  var dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+function update(dt){
+  var i;
+
+  // held piece grows to full board scale
+  if (drag) drag.s = lerp(drag.s, L.cell, 1 - Math.pow(0.001, dt));
+
+  // return-to-tray animation
+  if (flyBack){
+    flyBack.t += dt;
+    if (flyBack.t >= 0.18) flyBack = null;
+  }
+
+  // placed-block pop
+  for (i = 0; i < pop.length; i++) if (pop[i] > 0) pop[i] = Math.max(0, pop[i] - dt / 0.22);
+
+  // clearing blocks
+  for (i = clearing.length - 1; i >= 0; i--){
+    clearing[i].t += dt;
+    if (clearing[i].t >= 0.26) clearing.splice(i, 1);
+  }
+
+  // particles
+  for (i = parts.length - 1; i >= 0; i--){
+    var q = parts[i];
+    q.life -= dt;
+    if (q.life <= 0){ parts.splice(i, 1); continue; }
+    q.vy += L.cell * 11 * dt;
+    q.x += q.vx * dt; q.y += q.vy * dt;
+    q.rot += q.vr * dt;
+  }
+
+  // floating text
+  for (i = floats.length - 1; i >= 0; i--){
+    floats[i].t += dt;
+    if (floats[i].t >= floats[i].max) floats.splice(i, 1);
+  }
+
+  // screen shake decay
+  shake *= Math.pow(0.0015, dt);
+  if (shake < 0.002) shake = 0;
+
+  // score ticker
+  if (shownScore !== score){
+    var diff = score - shownScore;
+    shownScore += Math.sign(diff) * Math.max(1, Math.ceil(Math.abs(diff) * Math.min(1, dt * 9)));
+    if (Math.abs(score - shownScore) < 1) shownScore = score;
+    elScore.textContent = shownScore;
+  }
+
+  // combo banner
+  if (comboFlash > 0){
+    comboFlash -= dt;
+    if (combo >= 2){
+      elCombo.textContent = 'COMBO x' + combo;
+      elCombo.classList.add('on');
+    }
+    if (comboFlash <= 0) elCombo.classList.remove('on');
+  } else if (combo < 2){
+    elCombo.classList.remove('on');
+  }
+}
+
+function render(){
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, L.w, L.h);
+
+  if (shake > 0){
+    var m = shake * L.cell * 0.28;
+    ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+  }
+
+  drawBoard();
+  drawGhost();
+  drawPlacedBlocks();
+  drawClearing();
+  drawTray();
+  drawFlyBack();
+  drawParticles();
+  drawDragged();
+  drawFloats();
+}
+
+/* =============================== chrome ================================= */
+var modalAction = newGame;
+
+document.getElementById('mPrimary').addEventListener('click', function(){
+  overlay.classList.remove('on');
+  modalAction();
+});
+document.getElementById('mSecondary').addEventListener('click', function(){
+  overlay.classList.remove('on');
+});
+
+document.getElementById('btnNew').addEventListener('click', function(){
+  if (score === 0 || gameOver){ newGame(); return; }
+  document.getElementById('newbest').classList.remove('on');
+  document.getElementById('mTitle').textContent = 'Start over?';
+  document.getElementById('mText').textContent  = 'Your current run will be lost.';
+  document.getElementById('mScore').textContent = score;
+  document.getElementById('mBest').textContent  = best;
+  document.getElementById('mPrimary').textContent = 'New Game';
+  var sec = document.getElementById('mSecondary');
+  sec.style.display = 'block';
+  sec.textContent = 'Keep Playing';
+  modalAction = newGame;
+  overlay.classList.add('on');
+});
+
+var btnSound = document.getElementById('btnSound');
+function syncSound(){
+  btnSound.textContent = muted ? '🔇' : '🔊';
+  btnSound.classList.toggle('off', muted);
+}
+btnSound.addEventListener('click', function(){
+  muted = !muted;
+  syncSound();
+  if (!muted) sfx.pick();
+  save();
+});
+
+window.addEventListener('keydown', function(e){
+  if (e.key === 'r' || e.key === 'R') document.getElementById('btnNew').click();
+  if (e.key === 'm' || e.key === 'M') btnSound.click();
+});
+
+/* =============================== startup ================================ */
+resize();
+if (!load()) { best = best || 0; }
+if (!tray.some(Boolean)) refillTray();
+elBest.textContent = best;
+elScore.textContent = score;
+shownScore = score;
+syncSound();
+
+// a freshly-loaded board might already be unplayable
+if (!tray.some(function(p){ return p && fitsAnywhere(p); })){
+  gameOver = true;
+  setTimeout(endGame, 400);
+}
+
+/* Tiny read-only state probe, used by the automated play-tests. */
+window.__bb = function(){
+  var filled = 0;
+  for (var i = 0; i < board.length; i++) if (board[i] >= 0) filled++;
+  return {
+    L: { bx: L.bx, by: L.by, cell: L.cell, size: L.size,
+         trayCell: L.trayCell, landscape: L.landscape, slots: L.slots },
+    tray: tray.map(function(p){ return p ? { w: p.w, h: p.h, n: p.n, id: p.id, cells: p.cells } : null; }),
+    board: Array.from(board),
+    filled: filled, score: score, combo: combo, over: gameOver
+  };
+};
+
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
