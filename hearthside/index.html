@@ -68,6 +68,15 @@
   .need .top b{color:var(--ink);font-weight:normal}
   .nbar{height:7px;border-radius:4px;background:rgba(0,0,0,.35);overflow:hidden}
   .nbar i{display:block;height:100%;border-radius:4px;transition:width .25s}
+  #spWants{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+  .wantshd{font-size:9.5px;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);
+    display:flex;justify-content:space-between;margin-bottom:3px}
+  .wantshd span{color:var(--gold);letter-spacing:0}
+  .want{display:flex;align-items:center;gap:6px;font-size:11px;padding:3px 6px;border-radius:7px;
+    margin:2px 0;background:rgba(255,214,112,.09);border:1px solid rgba(255,214,112,.16)}
+  .want .em{font-size:13px}
+  .want .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .want .p{font-size:9.5px;color:var(--gold);font-weight:bold}
   #queue{margin-top:9px;border-top:1px solid var(--line);padding-top:7px;min-height:16px}
   #queue .qi{display:flex;align-items:center;gap:6px;font-size:11px;padding:3px 5px;border-radius:7px;margin:2px 0;
     background:rgba(255,255,255,.05)}
@@ -126,6 +135,8 @@
     cursor:pointer;font-size:11px;font-weight:bold;color:var(--muted)}
   .cat:hover{background:rgba(255,255,255,.11)}
   .cat.on{background:linear-gradient(180deg,#8d4fd0,#6a34a8);color:#fff;border-color:#b37ce8}
+  .cat.rot{background:rgba(102,214,208,.12);border-color:rgba(102,214,208,.35);color:var(--accent2)}
+  .cat.rot.on{background:linear-gradient(180deg,#2f9e98,#1f7a75);color:#eafffd;border-color:#66d6d0}
   #palette{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px;min-height:64px}
   #palette::-webkit-scrollbar{height:7px}
   #palette::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
@@ -249,6 +260,7 @@
   <div class="sub" id="spSub"></div>
   <div class="mood" id="spMood"><span class="em">🙂</span><span id="spMoodT">Fine</span></div>
   <div id="spNeeds"></div>
+  <div id="spWants"></div>
   <div id="queue"></div>
 </div>
 
@@ -339,6 +351,7 @@
         <li>You can only build on <b>your own lot</b> (the one with the glowing edge).</li>
         <li>In Build mode, <b>drag</b> to draw walls and floors. Doors and windows go <i>onto</i> existing walls.</li>
         <li>Walls near the camera are cut down so you can see in. Press <kbd>W</kbd> to raise them.</li>
+        <li>Pick a piece, then <b>⟳ Rotate</b> in the bar (or <kbd>R</kbd>) turns it before you place it.</li>
         <li>Nice furniture raises a room's <b>decor score</b>, which puts everyone in a better mood.</li>
       </ul>
     </div>
@@ -362,12 +375,12 @@ const W_NONE=0, W_WALL=1, W_DOOR=2, W_WIN=3, W_ARCH=4;
 
 const NEEDS = ["hunger","energy","bladder","hygiene","fun","social"];
 const NEED_INFO = {
-  hunger:{n:"Hunger", em:"🍽️", decay:11.5},
-  energy:{n:"Energy", em:"⚡", decay:6.4},
-  bladder:{n:"Bladder",em:"🚽", decay:10.2},
-  hygiene:{n:"Hygiene",em:"🧼", decay:7.6},
-  fun:{n:"Fun",       em:"🎉", decay:9.5},
-  social:{n:"Social", em:"💬", decay:5.6}
+  hunger:{n:"Hunger", em:"🍽️", decay:7.2},
+  energy:{n:"Energy", em:"⚡", decay:4.6},
+  bladder:{n:"Bladder",em:"🚽", decay:6.6},
+  hygiene:{n:"Hygiene",em:"🧼", decay:4.8},
+  fun:{n:"Fun",       em:"🎉", decay:6.2},
+  social:{n:"Social", em:"💬", decay:3.8}
 };
 
 /* ---------------- emotions ---------------- */
@@ -418,12 +431,14 @@ const TRAIT_KEYS = Object.keys(TRAITS);
 
 /* reward traits (earned from aspirations, not pickable in CAS) */
 const REWARD_TRAITS = {
-  quicklearner:{n:"Quick Learner", em:"🎓", d:"Picks up skills fast.", skill:{_all:1.4}},
-  gregarious:  {n:"Gregarious",    em:"🫂", d:"Friendships come easily.", social:{friend:1.5}},
-  frugal:      {n:"Frugal",        em:"💰", d:"Bills cost 40% less.", bills:0.6},
-  ironstomach: {n:"Iron Stomach",  em:"🍳", d:"Never hungry for long.", decay:{hunger:0.6}},
-  beloved:     {n:"Beloved",       em:"💞", d:"Romance never fades.", social:{romance:1.6}},
-  workaholic:  {n:"Workaholic",    em:"🏆", d:"Thrives at work.", work:1.6}
+  ironstomach: {n:"Iron Stomach",  em:"🍳", d:"Never hungry for long.", decay:{hunger:0.6}, cost:250},
+  steelbladder:{n:"Steel Bladder", em:"🚽", d:"Can hold on for ever.", decay:{bladder:0.55}, cost:250},
+  frugal:      {n:"Frugal",        em:"💰", d:"Bills cost 40% less.", bills:0.6, cost:300},
+  greenfingers:{n:"Green Fingers", em:"🌱", d:"Everything they plant thrives.", skill:{gardening:1.6}, cost:300},
+  gregarious:  {n:"Gregarious",    em:"🫂", d:"Friendships come easily.", social:{friend:1.5}, cost:350},
+  workaholic:  {n:"Workaholic",    em:"🏆", d:"Thrives at work.", work:1.6, cost:400},
+  quicklearner:{n:"Quick Learner", em:"🎓", d:"Picks up skills fast.", skill:{_all:1.4}, cost:450},
+  beloved:     {n:"Beloved",       em:"💞", d:"Romance never fades.", social:{romance:1.6}, cost:450}
 };
 function traitDef(k){ return TRAITS[k] || REWARD_TRAITS[k] || null; }
 
@@ -435,7 +450,8 @@ const SKILLS = {
   fitness:  {n:"Fitness",   em:"💪"},
   painting: {n:"Painting",  em:"🎨"},
   guitar:   {n:"Guitar",    em:"🎸"},
-  handiness:{n:"Handiness", em:"🔧"}
+  handiness:{n:"Handiness", em:"🔧"},
+  gardening:{n:"Gardening", em:"🌱"}
 };
 const SKILL_KEYS = Object.keys(SKILLS);
 function xpForLevel(l){ return Math.round(60 * Math.pow(1.55, l)); }  // xp to go l -> l+1
@@ -1007,6 +1023,147 @@ def("sapling",{n:"Young Tree",cat:"outdoor",cost:110,decor:7,
     pr(x-.34,y-.34,x+.34,y+.34,34,58,"#3f8a4a");
     pr(x-.22,y-.22,x+.22,y+.22,58,70,"#4f9a58");}});
 
+/* ============ THINGS THAT EARN THEIR KEEP ============
+   Each one is a small production loop: put work in, take money (and often
+   food) out. They're what gives an idle afternoon somewhere to go. */
+def("veg",{n:"Vegetable Patch",cat:"outdoor",cost:170,w:2,h:1,decor:2,
+  acts:[act("tend","Tend the patch","🌱",40,{fun:14},{tags:["create","outside","chore"],skill:"gardening",xp:38,
+          grow:1}),
+        act("harvest","Harvest the crop","🥕",30,{fun:12},{tags:["food","outside"],skill:"gardening",xp:22,
+          earns:[30,90], makesMeal:2, ads:{hunger:40,fun:12}, cond:(s,o)=>(o.grown||0)>=2,
+          done:(s,o)=>{ o.grown=0; }})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o),g=Math.min(o.grown||0,3);
+    pr(x+.05,y+.05,x+w-.05,y+h-.05,0,7,"#6b4a30");
+    flat(x+.1,y+.1,x+w-.1,y+h-.1,7.4,"#4a3320");
+    for(let i=0;i<w*3;i++) for(let j=0;j<h*2;j++){
+      const cx=x+.2+i*.3, cy=y+.25+j*.45;
+      if(cx>x+w-.15||cy>y+h-.15) continue;
+      pr(cx-.07,cy-.07,cx+.07,cy+.07,7,9+g*4.5,g>=2?"#4f9a58":"#5c7a3a");
+      if(g>=3) pr(cx-.05,cy-.05,cx+.05,cy+.05,9+g*4.5,12+g*4.5,"#d05a3a");
+    }}});
+
+def("hive",{n:"Bee Hive",cat:"outdoor",cost:520,decor:3,
+  acts:[act("tend","Look after the bees","🐝",35,{fun:16},{tags:["create","outside"],skill:"gardening",xp:34,grow:1}),
+        act("honey","Take the honey","🍯",26,{fun:10},{tags:["food","outside"],skill:"gardening",xp:20,
+          earns:[70,190], ads:{fun:16}, cond:(s,o)=>(o.grown||0)>=2, done:(s,o)=>{ o.grown=0; }})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x-.22,y-.22,.04,0,9,"#6b5236"); post(x+.22,y+.22,.04,0,9,"#6b5236");
+    for(let i=0;i<3;i++) pr(x-.28+i*.015,y-.28+i*.015,x+.28-i*.015,y+.28-i*.015,9+i*11,19+i*11,"#e0b93a");
+    pr(x-.3,y-.3,x+.3,y+.3,42,46,"#b8913a");}});
+
+def("coop",{n:"Chicken Coop",cat:"outdoor",cost:820,w:2,h:2,decor:2,
+  acts:[act("feed","Feed the chickens","🌾",30,{fun:18},{tags:["chore","outside"],skill:"gardening",xp:26,grow:1}),
+        act("eggs","Collect the eggs","🥚",22,{fun:8},{tags:["food","outside"],skill:"gardening",xp:16,
+          earns:[55,140], makesMeal:2, ads:{hunger:42,fun:8}, cond:(s,o)=>(o.grown||0)>=2,
+          done:(s,o)=>{ o.grown=0; }})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.1,y+.1,x+w-.1,y+h-.1,0,10,"#7a5c3a");
+    pr(x+.18,y+.18,x+w-.18,y+h-.18,10,34,"#a8784a");
+    pr(x+.1,y+.1,x+w-.1,y+h-.1,34,41,"#8a4a3a");
+    panelX(x+.5,x+.9,y+.18,10,22,"#3a2a1c");
+    glyph(x+w*0.72,y+h*0.72,16,"🐔",13);}});
+
+def("pottery",{n:"Pottery Wheel",cat:"fun",cost:560,decor:2,
+  acts:[act("throw","Throw a pot","🏺",70,{fun:34},{tags:["create"],skill:"handiness",xp:46,earns:[45,230]}),
+        act("glaze","Glaze something","🎨",45,{fun:26},{tags:["create"],skill:"painting",xp:30,earns:[25,110]})],
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x-.2,y-.2,.04,0,24,"#4a4f55"); post(x+.2,y+.2,.04,0,24,"#4a4f55");
+    pr(x-.26,y-.26,x+.26,y+.26,24,29,"#6a6e74");
+    pr(x-.12,y-.12,x+.12,y+.12,29,34,"#3a3f45");
+    pr(x-.1,y-.1,x+.1,y+.1,34,46,"#b8764a");
+    pr(x-.13,y-.13,x+.13,y+.13,44,48,"#c98a5a");}});
+
+def("piano",{n:"Upright Piano",cat:"fun",cost:2400,w:2,h:1,decor:11,
+  acts:[act("play","Play the piano","🎹",65,{fun:52},{tags:["create","play"],skill:"guitar",xp:56,group:true,
+          moodlet:["music","Music in the house","inspired",3,240]}),
+        act("compose","Compose a piece","🎼",95,{fun:30},{tags:["create","think"],skill:"guitar",xp:74,earns:[90,420]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.08,y+.28,x+w-.08,y+h-.1,0,52,"#3a2820");
+    pr(x+.04,y+.24,x+w-.04,y+h-.06,52,57,"#241810");
+    pr(x+.12,y+.1,x+w-.12,y+.3,26,31,"#f2ede2");
+    for(let i=0;i<Math.round((w-.3)/0.1);i++) pr(x+.16+i*.1,y+.1,x+.19+i*.1,y+.22,31,32.4,"#1a1410");}});
+
+/* ============ THINGS WORTH SAVING UP FOR ============ */
+def("hottub",{n:"Hot Tub",cat:"outdoor",cost:3400,w:2,h:2,decor:14,breaks:.5,on:true,
+  acts:[act("soak","Have a soak","♨️",55,{hygiene:70,fun:58,energy:18,social:20},{tags:["rest","clean","outside"],group:true,
+          moodlet:["soaked","Thoroughly unwound","happy",4,320]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.06,y+.06,x+w-.06,y+h-.06,0,22,"#5c4230");
+    flat(x+.2,y+.2,x+w-.2,y+h-.2,20,"#3fa8c8");
+    flat(x+.3,y+.3,x+w-.3,y+h-.3,20.6,"#7fd0e4");
+    pr(x+.06,y+.06,x+w-.06,y+h-.06,22,25,"#7a5a42");}});
+
+def("pooltable",{n:"Pool Table",cat:"fun",cost:1800,w:2,h:1,decor:8,
+  acts:[act("pot","Have a game","🎱",55,{fun:48},{tags:["play"],skill:"logic",xp:30,group:true}),
+        act("vs","Play someone","🎯",65,{fun:54,social:44},{tags:["play"],skill:"logic",xp:36,withSim:true})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    post(x+.2,y+.25,.06,0,22,"#4a3222"); post(x+w-.2,y+.25,.06,0,22,"#4a3222");
+    post(x+.2,y+h-.25,.06,0,22,"#4a3222"); post(x+w-.2,y+h-.25,.06,0,22,"#4a3222");
+    pr(x+.05,y+.1,x+w-.05,y+h-.1,22,29,"#5c3a26");
+    flat(x+.14,y+.19,x+w-.14,y+h-.19,29.4,"#1e6b3e");
+    for(const c of [["#e8e4dc",.34],["#c8455a",.5],["#e0b93a",.66]])
+      pr(x+w*c[1]-.05,y+h*.5-.05,x+w*c[1]+.05,y+h*.5+.05,29.4,33,c[0]);}});
+
+def("aquarium",{n:"Aquarium",cat:"decor",cost:1250,w:2,h:1,decor:12,light:true,breaks:.4,
+  acts:[act("watch","Watch the fish","🐠",40,{fun:32,energy:10},{tags:["rest"],group:true,
+          moodlet:["calm","Calmed by the fish","happy",2,220]}),
+        act("feed","Feed the fish","🐟",12,{fun:8},{tags:["chore"]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.1,y+.2,x+w-.1,y+h-.2,0,26,"#3a2e22");
+    pr(x+.08,y+.18,x+w-.08,y+h-.18,26,58,"#2a6a8a");
+    flat(x+.12,y+.22,x+w-.12,y+h-.22,58,"#bcd8e4");
+    glyph(x+w*.4,y+h*.5,42,"🐠",12); glyph(x+w*.7,y+h*.5,50,"🐟",10);}});
+
+def("chandelier",{n:"Chandelier",cat:"decor",cost:1600,decor:13,light:true,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    post(x,y,.02,62,86,"#c8a84a");
+    pr(x-.26,y-.26,x+.26,y+.26,56,62,"#d9b96a");
+    for(let i=0;i<4;i++){const a=i/4*6.283+0.78;
+      pr(x+Math.cos(a)*.24-.05,y+Math.sin(a)*.24-.05,x+Math.cos(a)*.24+.05,y+Math.sin(a)*.24+.05,50,58,"#f2e2a8");}}});
+
+def("statue",{n:"Marble Statue",cat:"decor",cost:2900,decor:18,
+  draw(o){const x=o.x+.5,y=o.y+.5;
+    pr(x-.34,y-.34,x+.34,y+.34,0,9,"#b8b4ac");
+    pr(x-.26,y-.26,x+.26,y+.26,9,18,"#cfcbc2");
+    pr(x-.13,y-.13,x+.13,y+.13,18,52,"#e4e0d6");
+    pr(x-.17,y-.17,x+.17,y+.17,52,60,"#efece4");
+    pr(x-.09,y-.09,x+.09,y+.09,60,72,"#efece4");}});
+
+def("range",{n:"Professional Range",cat:"kitchen",cost:2600,decor:6,breaks:.5,
+  acts:[act("cook","Cook a meal","🍳",42,{},{tags:["food","cook"],skill:"cooking",xp:44,makesMeal:3,needFridge:true,
+          ads:{hunger:66,fun:12}}),
+        act("feast","Cook a feast","🍲",85,{},{tags:["food","cook"],skill:"cooking",xp:92,makesMeal:6,needFridge:true,
+          minSkill:3,ads:{hunger:80,fun:20,social:18}})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.1,y+.1,x+.9,y+.9,0,32,"#8a8f98");
+    pr(x+.07,y+.07,x+.93,y+.93,32,37,"#cfd6dc");
+    for(const c of [[.24,.26],[.58,.26],[.24,.6],[.58,.6]])
+      flat(x+c[0],y+c[1],x+c[0]+.2,y+c[1]+.2,37.4,"#1a1d20");
+    pr(x+.16,y+.06,x+.84,y+.12,10,26,"#2f3338");
+    pr(x+.3,y+.04,x+.7,y+.08,30,34,"#d9b36a");}});
+
+def("espresso",{n:"Espresso Bar",cat:"kitchen",cost:1400,decor:7,breaks:.5,
+  acts:[act("brew","Pull a proper coffee","☕",14,{energy:52,fun:18,social:10},{tags:["food"],skill:"charisma",xp:12,
+          moodlet:["caffeine","Caffeinated","energized",3,300]})],
+  draw(o){const x=o.x,y=o.y;
+    pr(x+.05,y+.05,x+.95,y+.95,0,32,"#4a3a2c");
+    pr(x,y,x+1,y+1,32,36,"#2f3338");
+    pr(x+.14,y+.16,x+.62,y+.6,36,60,"#b8424a");
+    pr(x+.2,y+.6,x+.56,y+.68,36,46,"#8a2e34");
+    pr(x+.7,y+.2,x+.88,y+.5,36,52,"#c8c4bc");}});
+
+def("kingbed",{n:"Four-Poster Bed",cat:"sleep",cost:2800,w:2,h:2,on:true,decor:15,
+  acts:[act("sleep","Sleep","😴",420,{energy:100,fun:14},{tags:["rest"],sleep:true,sleepAd:true,
+          moodlet:["greatsleep","Slept like a log","happy",3,300]}),
+        act("nap","Nap","🥱",90,{energy:46},{tags:["rest"],sleep:true,sleepAd:true}),
+        act("lounge","Lounge in bed","📖",70,{fun:30,energy:14},{tags:["rest"]})],
+  draw(o){const x=o.x,y=o.y,w=ow(o),h=oh(o);
+    pr(x+.06,y+.05,x+w-.06,y+h-.05,0,12,"#3f2a1c");
+    pr(x+.09,y+.08,x+w-.09,y+h-.5,12,21,"#f4efe4");
+    pr(x+.11,y+h-.5,x+w-.11,y+h-.1,12,27,"#6a4a8a");
+    for(const c of [[.1,.08],[w-.1,.08],[.1,h-.08],[w-.1,h-.08]]) post(x+c[0],y+c[1],.05,0,74,"#3f2a1c");
+    pr(x+.04,y+.02,x+w-.04,y+h-.02,74,79,"#4a3222");}});
+
 /* ---- non-buyable scenery / fixtures ---- */
 def("tree",{n:"Tree",cat:"_fixed",cost:0,decor:6,
   draw(o){const x=o.x+.5,y=o.y+.5,s=o.seed||0;
@@ -1520,10 +1677,11 @@ function newSim(opts){
     x:0,y:0,fx:0,fy:0,dir:2,pose:"stand",
     path:null, act:null, queue:[], think:null, thinkT:0,
     atWork:false, awayUntil:0, wobble:Math.random()*6.28,
-    lastSocial:0, routeFail:0
+    lastSocial:0, routeFail:0,
+    wants:[], pts:0, did:{}, didSoc:{}, didWith:{}
   };
   for(const n of NEEDS) s.needs[n] = opts.full===false ? rnd(40,85) : rnd(62,95);
-  for(const k of SKILL_KEYS) s.skills[k]={lv:0,xp:0};
+  for(const k of SKILL_KEYS) s.skills[k]={lv:0,xp:0,tot:0};
   s.name=s.first;
   return s;
 }
@@ -1650,7 +1808,7 @@ function addSkill(s,key,xp){
   const k=s.skills[key];
   if(k.lv>=10) return;
   const mult = tv(s,"skill",key) * emoBonus(s,"skill");
-  k.xp += xp*mult;
+  k.xp += xp*mult; k.tot=(k.tot||0)+xp*mult;
   while(k.lv<10 && k.xp>=xpForLevel(k.lv)){
     k.xp-=xpForLevel(k.lv); k.lv++;
     addMoodlet(s,"skillup","Learned something new","confident",2,180);
@@ -1688,6 +1846,185 @@ function earn(n,s,why){
   G.money+=n;
   if(s){ s.stats.earned=(s.stats.earned||0)+n; }
   if(why) diary(s,why,"good","💷");
+}
+
+/* =====================================================================
+   WANTS
+   Needs tell a sim what they must do. Wants tell the player what this
+   particular person would *like* to do — short, specific, and drawn from
+   whatever state already exists. Completing one pays Satisfaction, which
+   buys permanent reward traits.
+   ===================================================================== */
+function bump(o,k){ o[k]=(o[k]||0)+1; }
+function skillTot(s,k){ return s.skills[k] ? (s.skills[k].tot||0) : 0; }
+function lotKindOf(s){ const l=G.lot[idx(clamp(Math.round(s.x),0,GW-1),clamp(Math.round(s.y),0,GH-1))];
+  return l<0?null:LOTS[l]; }
+/* A want you cannot act on is just nagging. Only offer things this sim can
+   actually reach — which includes the gym and the cafe, so "get fit" is fair
+   even with an empty house. */
+function hasActionFor(s,pred){
+  for(const o of G.objs){
+    if(!objAccessible(s,o)) continue;
+    const d=CAT[o.key];
+    for(const a of (d.acts||[])) if(pred(a,o)) return true;
+  }
+  return false;
+}
+function canTrainSkill(s,k){ return hasActionFor(s,a=>a.skill===k); }
+function hasTagAction(s,tag){ return hasActionFor(s,a=>a.tags&&a.tags.indexOf(tag)>=0); }
+function objCountOnLot(lot){ let n=0; for(const o of G.objs) if(o.lot===lot&&CAT[o.key].cost) n++; return n; }
+
+const WANTS=[
+ {t:"practise", w:4, gen(s){
+    const ks=SKILL_KEYS.filter(k=>s.skills[k].lv<10 && canTrainSkill(s,k)); if(!ks.length) return null;
+    const k=pick(ks);
+    return {label:"Practise "+SKILLS[k].n, em:SKILLS[k].em, skill:k, base:skillTot(s,k), pts:35,
+            match:{skill:k}}; },
+  check:(s,w)=>skillTot(s,w.skill)-w.base>=45},
+
+ {t:"level", w:3, gen(s){
+    const ks=SKILL_KEYS.filter(k=>s.skills[k].lv<10 && s.skills[k].lv>=1 && canTrainSkill(s,k)); if(!ks.length) return null;
+    const k=pick(ks), lv=s.skills[k].lv+1;
+    return {label:"Reach "+SKILLS[k].n+" level "+lv, em:SKILLS[k].em, skill:k, lv, pts:70,
+            match:{skill:k}}; },
+  check:(s,w)=>s.skills[w.skill].lv>=w.lv},
+
+ {t:"talk", w:5, gen(s){
+    const others=G.sims.filter(t=>t.id!==s.id && !t.atWork); if(!others.length) return null;
+    const known=others.filter(t=>rel(s,t).met);
+    const t=known.length&&Math.random()<0.75?pick(known):pick(others);
+    return {label:"Spend time with "+simName(t), em:"💬", who:t.id, base:(s.didWith||{})[t.id]||0, pts:30}; },
+  check:(s,w)=>((s.didWith||{})[w.who]||0)>w.base},
+
+ {t:"friend", w:2, gen(s){
+    const n=friendCount(s,30);
+    return {label:"Make a new friend", em:"🫂", base:n, pts:70}; },
+  check:(s,w)=>friendCount(s,30)>w.base},
+
+ {t:"flirt", w:2, gen(s){
+    const cands=G.sims.filter(t=>t.id!==s.id && rel(s,t).fr>=20); if(!cands.length) return null;
+    if(s.emotion!=="flirty" && bestRomance(s)<15 && Math.random()<0.6) return null;
+    const t=pick(cands);
+    return {label:"Flirt with "+simName(t), em:"😘", who:t.id, soc:"flirt",
+            base:((s.didSoc||{}).flirt||0), pts:45}; },
+  check:(s,w)=>((s.didSoc||{}).flirt||0)>w.base},
+
+ {t:"cook", w:4, gen(s){
+    return {label:hasTrait(s,"foodie")?"Cook something proper":"Cook a meal", em:"🍳",
+            base:((s.did||{}).cook||0)+((s.did||{}).feast||0), pts:35,
+            match:{act:["cook","feast"]}}; },
+  check:(s,w)=>((s.did||{}).cook||0)+((s.did||{}).feast||0)>w.base},
+
+ {t:"grow", w:3, gen(s){
+    if(!G.objs.some(o=>["veg","hive","coop"].indexOf(o.key)>=0 && objAccessible(s,o))) return null;
+    return {label:"Get something growing", em:"🌱", base:((s.did||{}).tend||0)+((s.did||{}).feed||0), pts:35,
+            match:{act:["tend","feed","harvest","honey","eggs"]}}; },
+  check:(s,w)=>((s.did||{}).tend||0)+((s.did||{}).feed||0)>w.base},
+
+ {t:"make", w:3, gen(s){
+    if(!hasTagAction(s,"create")) return null;
+    return {label:"Make something by hand", em:"🎨",
+            base:((s.did||{}).paint||0)+((s.did||{}).make||0)+((s.did||{}).throw||0)+((s.did||{}).compose||0),
+            pts:40, match:{tag:["create"]}}; },
+  check:(s,w)=>((s.did||{}).paint||0)+((s.did||{}).make||0)+((s.did||{}).throw||0)+((s.did||{}).compose||0)>w.base},
+
+ {t:"sweat", w:3, gen(s){
+    if(hasTrait(s,"lazy")&&Math.random()<0.7) return null;
+    if(!hasTagAction(s,"fitness")) return null;
+    return {label:s.emotion==="angry"?"Work off some steam":"Work up a sweat", em:"💪",
+            base:((s.did||{}).run||0)+((s.did||{}).lift||0)+((s.did||{}).hit||0)+((s.did||{}).dance||0),
+            pts:35, match:{tag:["fitness"]}}; },
+  check:(s,w)=>((s.did||{}).run||0)+((s.did||{}).lift||0)+((s.did||{}).hit||0)+((s.did||{}).dance||0)>w.base},
+
+ {t:"unwind", w:3, gen(s){
+    const opts=[["An hour on the sofa","🛋️",["sit","watch","film"]],
+                ["Have a long soak","🛁",["bathe","soak"]],
+                ["Lose an hour to a book","📖",["read"]]]
+      .filter(o=>hasActionFor(s,a=>o[2].indexOf(a.id)>=0));
+    if(!opts.length) return null;
+    const o=pick(opts);
+    let b=0; for(const a of o[2]) b+=((s.did||{})[a]||0);
+    return {label:o[0], em:o[1], acts:o[2], base:b, pts:30, match:{act:o[2]}}; },
+  check:(s,w)=>{ let n=0; for(const a of w.acts) n+=((s.did||{})[a]||0); return n>w.base; }},
+
+ {t:"earn", w:3, gen(s){
+    const amt=[150,300,600][rint(0,2)];
+    return {label:"Earn "+money(amt), em:"💷", amt, base:s.stats.earned||0, pts:50}; },
+  check:(s,w)=>(s.stats.earned||0)-w.base>=w.amt},
+
+ {t:"buy", w:2, gen(s){
+    if(!s.player) return null;
+    return {label:"Get something new for the house", em:"🛋️", base:objCountOnLot(0), pts:45}; },
+  check:(s,w)=>objCountOnLot(0)>w.base},
+
+ {t:"outing", w:3, gen(s){
+    const L=pick(LOTS.filter(x=>x.kind==="park"||x.kind==="venue"));
+    return {label:"Spend some time at "+L.n, em:"🚶", lot:L.id, pts:40}; },
+  check:(s,w)=>{ const L=lotKindOf(s); return !!L && L.id===w.lot; }},
+
+ {t:"tidy", w:2, gen(s){
+    if(!hasTrait(s,"neat")&&Math.random()<0.6) return null;
+    if(!G.objs.some(o=>o.dirty>0||o.broken)) return null;
+    return {label:"Sort this place out", em:"🧽", base:((s.did||{}).clean||0)+((s.did||{}).repair||0)+((s.did||{}).tidy||0),
+            pts:35, match:{tag:["chore"]}}; },
+  check:(s,w)=>((s.did||{}).clean||0)+((s.did||{}).repair||0)+((s.did||{}).tidy||0)>w.base}
+];
+const WANT_BY_T={}; for(const w of WANTS) WANT_BY_T[w.t]=w;
+
+function rollWants(s){
+  s.wants=s.wants||[];
+  let guard=0;
+  while(s.wants.length<3 && guard++<40){
+    const tot=WANTS.reduce((a,w)=>a+w.w,0);
+    let r=Math.random()*tot, tpl=WANTS[0];
+    for(const w of WANTS){ r-=w.w; if(r<=0){ tpl=w; break; } }
+    if(s.wants.some(x=>x.t===tpl.t)) continue;
+    const inst=tpl.gen(s);
+    if(!inst) continue;
+    inst.t=tpl.t; inst.born=G.min;
+    s.wants.push(inst);
+  }
+}
+function checkWants(s){
+  if(!s.wants) { rollWants(s); return; }
+  for(let i=s.wants.length-1;i>=0;i--){
+    const w=s.wants[i], tpl=WANT_BY_T[w.t];
+    if(!tpl){ s.wants.splice(i,1); continue; }
+    if(tpl.check(s,w)){
+      s.wants.splice(i,1);
+      s.pts=(s.pts||0)+w.pts;
+      addMoodlet(s,"gotwant","Got what they wanted","happy",2.5,220);
+      if(s.player){
+        spawnFloat(Math.round(s.x),Math.round(s.y),"+"+w.pts,"#ffd670");
+        toast(simName(s)+": "+w.label+" ✓  +"+w.pts,"good");
+        diary(s,`${simName(s)} got what they wanted: ${w.label.charAt(0).toLowerCase()+w.label.slice(1)}.`,"good",w.em);
+      }
+    } else if(G.min-w.born>900){       // gone stale after ~15 hours
+      s.wants.splice(i,1);
+    }
+  }
+  rollWants(s);
+}
+/* does this action serve something they actually want right now? */
+function wantBonus(s,o,a){
+  if(!s.wants) return 1;
+  for(const w of s.wants){
+    const m=w.match; if(!m) continue;
+    if(m.act && m.act.indexOf(a.id)>=0) return 1.5;
+    if(m.skill && a.skill===m.skill) return 1.45;
+    if(m.tag && a.tags && a.tags.some(t=>m.tag.indexOf(t)>=0)) return 1.4;
+  }
+  return 1;
+}
+function buyReward(simId,key){
+  const s=G.sims.find(x=>x.id===simId), r=REWARD_TRAITS[key];
+  if(!s||!r) return;
+  if(s.traits.indexOf(key)>=0){ toast(simName(s)+" already has that.","bad"); return; }
+  if((s.pts||0)<r.cost){ toast("Needs "+(r.cost-(s.pts||0))+" more Satisfaction.","bad"); return; }
+  s.pts-=r.cost; s.traits.push(key);
+  toast(simName(s)+" gained "+r.n+"!","big");
+  diary(s,`${simName(s)} earned the ${r.n} trait. ${r.em}`,"big",r.em);
+  renderDock();
 }
 
 /* =====================================================================
@@ -1827,6 +2164,7 @@ function actionsFor(o,s){
     if(a.needFridge && !nearbyKey(o,["fridge","fridge2"],14)) return false;
     if(a.needsTV && !nearbyKey(o,["tv","tv2"],6)) return false;
     if(a.makesMeal && (!freeSurfaceNear(o) || mealNear(o))) return false;
+    if(a.grow && (o.grown||0)>=3) return false;
     return true;
   });
 }
@@ -1940,6 +2278,8 @@ function finishAction(s){
     if(s.player){ toast(simName(s)+" earned "+money(v),"good");
       diary(s,`${simName(s)} sold their work for ${money(v)}.`,"good","💷"); }
   }
+  if(d.grow && o){ o.grown=Math.min((o.grown||0)+d.grow,3); }
+  s.did=s.did||{}; bump(s.did,d.id);
   if(d.done) d.done(s,o);
   if(d.changes){ s.look.top=rint(0,CLOTH.length-1); s.look.bot=rint(0,CLOTH.length-1); refreshFamStrip(); }
   if(d.tidies){
@@ -1958,7 +2298,7 @@ function finishAction(s){
     }
   }
   s.act=null; s.pose="stand";
-  checkAspiration(s);
+  checkAspiration(s); checkWants(s);
 }
 
 /* =====================================================================
@@ -2063,6 +2403,10 @@ function resolveSocial(a,b,sd){
           ok?"good":"bad", sd.em);
   }
 
+  a.didSoc=a.didSoc||{}; a.didWith=a.didWith||{};
+  b.didSoc=b.didSoc||{}; b.didWith=b.didWith||{};
+  bump(a.didSoc,sd.id); bump(a.didWith,b.id);
+  bump(b.didSoc,sd.id); bump(b.didWith,a.id);
   a.lastSocial=G.min; b.lastSocial=G.min;
   a.act=null; b.act=null; a.pose="stand"; b.pose="stand";
 }
@@ -2096,6 +2440,7 @@ function scoreAction(s,o,a,dist){
   if(a.skill) sc += Math.min(30,(9+s.skills[a.skill].lv*3.6)*tv(s,"skill",a.skill)*0.85);
   if(a.earns && G.money<1200 && s.player) sc += 22;
   if(a.priv && nearbyOtherSim(s,o,2)) sc*=0.5;
+  sc *= wantBonus(s,o,a);
   if(a.sleep||a.sleepAd){
     // wanting bed is mostly about the hour... unless you are truly wrecked
     sc *= s.needs.energy<28 ? Math.max(sleepiness(),1.1) : sleepiness();
@@ -2181,6 +2526,11 @@ function decideAction(s){
   // Nothing at hand — head out. Somewhere that solves the loudest need.
   const here0=G.lot[idx(sx,sy)];
   if(s.needs.energy<38 && here0!==s.home && startTravel(s,LOTS[s.home])) return true;
+
+  // if they want to be somewhere, take them there rather than wait for the
+  // generic "go out" fallback to happen to pick it
+  const outing=(s.wants||[]).find(w=>w.t==="outing" && w.lot!==here0);
+  if(outing && Math.random()<0.5 && startTravel(s,LOTS[outing.lot])) return true;
 
   const top=cands.length?cands[0].sc:0;
   const w=worstNeed(s);
@@ -2577,7 +2927,9 @@ function render(){
       if(G.wW[i]) drawWall(x,y,"W",G.wW[i]);
       const id=G.occ[i];
       if(id>=0){ const o=G.objMap[id];
-        if(o && o.x===x && o.y===y) drawObject(o); }
+        // draw at the footprint's FAR corner, not its anchor: a 1x2 bed sorted
+        // by its anchor gets the back wall of its second tile painted over it
+        if(o && o.x+ow(o)-1===x && o.y+oh(o)-1===y) drawObject(o); }
       const here=simsByTile[i];
       if(here) for(const sm of here) drawSim(sm);
     }
@@ -3122,6 +3474,14 @@ function updateSimPanel(){
   }
   $("spNeeds").innerHTML=h;
 
+  let wh="";
+  if(s.wants && s.wants.length){
+    wh=`<div class="wantshd">Wants <span>${s.pts||0} ✦</span></div>`;
+    for(const w of s.wants)
+      wh+=`<div class="want"><span class="em">${w.em}</span><span class="t">${w.label}</span><span class="p">+${w.pts}</span></div>`;
+  }
+  $("spWants").innerHTML=wh;
+
   let q="";
   if(s.act){
     const a=s.act;
@@ -3216,7 +3576,17 @@ function renderDock(){
     if(s.asp.done) h+=`<div class="s" style="color:var(--good);font-size:11px;margin-top:5px">Completed — reward trait earned.</div>`;
     h+=`</div><div class="sect">Traits</div><div>`;
     for(const t of s.traits){ const d=traitDef(t); if(d) h+=`<span class="trait" title="${d.d}">${d.em} ${d.n}</span>`; }
-    h+=`</div><div class="sect">Life so far</div>
+    h+=`</div><div class="sect">Satisfaction — ${s.pts||0} ✦</div>
+        <div class="row"><div class="gr"><div class="s">Earned by doing what they want. Spend it on a trait they keep for good.</div></div></div>`;
+    for(const k of Object.keys(REWARD_TRAITS)){
+      const r=REWARD_TRAITS[k], has=s.traits.indexOf(k)>=0, can=(s.pts||0)>=r.cost;
+      h+=`<div class="row" style="${has?'opacity:.5':can?'cursor:pointer':'opacity:.62'}"
+            ${(!has&&can)?`onclick="buyReward(${s.id},'${k}')"`:""}>
+          <span class="em">${r.em}</span><div class="gr"><div class="t">${r.n}</div>
+          <div class="s">${r.d}</div></div>
+          <span class="rt">${has?"owned":r.cost+" ✦"}</span></div>`;
+    }
+    h+=`<div class="sect">Life so far</div>
         <div class="row"><span class="em">💷</span><div class="gr"><div class="t">Earned ${money(s.stats.earned||0)}</div></div></div>
         <div class="row"><span class="em">🍳</span><div class="gr"><div class="t">${s.stats.meals||0} meals cooked</div></div></div>
         <div class="row"><span class="em">💼</span><div class="gr"><div class="t">${s.stats.shifts||0} shifts worked</div></div></div>`;
@@ -3262,6 +3632,7 @@ function setMode(m){
   }
   closeMenu();
 }
+const FACING=["North","East","South","West"];
 function buildCatBar(){
   const cats = G.mode==="build"?BUILD_CATS:BUY_CATS;
   const el=$("catbar"); el.innerHTML="";
@@ -3272,6 +3643,16 @@ function buildCatBar(){
     d.onclick=()=>{ activeCat=c.k; buildCatBar(); buildPalette(); };
     el.appendChild(d);
   }
+  const sp=document.createElement("div"); sp.style.flex="1"; sp.style.minWidth="4px";
+  el.appendChild(sp);
+  const rot=document.createElement("div");
+  const live = G.placing && G.placing.type==="obj";
+  rot.className="cat rot"+(live?" on":"");
+  rot.innerHTML="⟳ Rotate <b style='opacity:.65;font-weight:normal'>R</b>"+
+                (live?" <b style='opacity:.8'>· "+FACING[G.placeDir]+"</b>":"");
+  rot.title="Turn the piece you're placing (keyboard: R)";
+  rot.onclick=()=>{ G.placeDir=(G.placeDir+1)%4; buildCatBar(); buildPalette(); };
+  el.appendChild(rot);
 }
 function buildPalette(){
   const el=$("palette"); el.innerHTML="";
@@ -3301,7 +3682,7 @@ function buildPalette(){
     keys.sort((a,b)=>CAT[a].cost-CAT[b].cost);
     for(const k of keys){ const d=CAT[k];
       add(objEmoji(k), d.n, money(d.cost), G.placing&&G.placing.key===k,
-          ()=>{ G.placing={type:"obj",key:k}; G.demolish=false; buildPalette(); }, G.money>=d.cost);
+          ()=>{ G.placing={type:"obj",key:k}; G.demolish=false; buildCatBar(); buildPalette(); }, G.money>=d.cost);
     }
     add("🧨","Sell","refund 70%",G.demolish,()=>{ G.demolish=!G.demolish; G.placing=null; buildPalette(); },true);
   }
@@ -3311,7 +3692,9 @@ const OBJ_EMOJI={cot:"🛏️",bed1:"🛏️",bed2:"🛌",stool:"🪑",chair:"�
   toilet:"🚽",toilet2:"🚽",shower:"🚿",bath:"🛁",basin:"🧼",mirror:"🪞",tv:"📺",tv2:"📺",console:"🎮",stereo:"🎵",
   computer:"💻",bookshelf:"📚",easel:"🎨",guitar:"🎸",chess:"♟️",treadmill:"🏃",weights:"🏋️",punchbag:"🥊",
   workbench:"🔨",plant:"🪴",plant2:"🌴",art:"🖼️",art2:"🖼️",rug:"🟥",lamp:"💡",lamp2:"💡",fireplace:"🔥",bin:"🗑️",
-  dresser:"👗",grill:"🍖",fountain:"⛲",swing:"🎠",hedge:"🌿",sapling:"🌳"};
+  dresser:"👗",grill:"🍖",fountain:"⛲",swing:"🎠",hedge:"🌿",sapling:"🌳",
+  veg:"🥕",hive:"🐝",coop:"🥚",pottery:"🏺",piano:"🎹",hottub:"♨️",pooltable:"🎱",
+  aquarium:"🐠",chandelier:"💎",statue:"🗿",range:"🔥",espresso:"☕",kingbed:"🛌"};
 function objEmoji(k){ return OBJ_EMOJI[k]||"📦"; }
 
 /* ---- context menu ---- */
@@ -3508,7 +3891,7 @@ function setupInput(){
     else if(k==="w"){ G.wallsUp=!G.wallsUp; if(G.mode==="build") buildPalette(); }
     else if(k==="h") $("helpOverlay").classList.toggle("hidden");
     else if(k==="x"){ if(G.mode!=="live"){ G.demolish=!G.demolish; G.placing=null; buildPalette(); } }
-    else if(k==="r"){ G.placeDir=(G.placeDir+1)%4; }
+    else if(k==="r"){ G.placeDir=(G.placeDir+1)%4; if(G.mode!=="live") buildCatBar(); }
     else if(k==="escape"){ closeMenu(); if(G.mode!=="live"){ G.placing=null; G.demolish=false; buildPalette(); } }
     else if(k==="tab"){ e.preventDefault();
       const ps=playerSims(); if(ps.length){ const i=ps.findIndex(s=>s.id===G.sel);
@@ -3685,6 +4068,7 @@ function startGame(){
   }
   spawnHousehold(1,rint(1,2));
   spawnHousehold(2,rint(1,2));
+  for(const x of G.sims) rollWants(x);     // wants from the very first minute
   G.sel=ps[0].id;
   refreshFamStrip(); renderDock(); updateHUD();
   centerOn(LOTS[0].x+LOTS[0].w/2, LOTS[0].y+LOTS[0].h/2);
@@ -3769,7 +4153,7 @@ function frame(now){
     const h=Math.floor(G.min/60);
     if(h!==lastHour){
       lastHour=h;
-      for(const s of G.sims) checkAspiration(s);
+      for(const s of G.sims){ checkAspiration(s); checkWants(s); }
       scoreRooms();
     }
   }
@@ -3820,7 +4204,13 @@ function loadGame(){
   }
   G.nextObj=d.nextObj; G.nextSim=d.nextSim; G.money=d.money; G.min=d.min;
   G.billDue=d.billDue; G.diary=d.diary||[]; G.wallsUp=!!d.wallsUp;
-  G.sims=d.sims.map(s=>{ const c=Object.assign({},s); c.act=null; c.path=null; c.queue=c.queue||[]; return c; });
+  G.sims=d.sims.map(s=>{
+    const c=Object.assign({},s);
+    c.act=null; c.path=null; c.queue=c.queue||[];
+    c.wants=c.wants||[]; c.pts=c.pts||0;
+    c.did=c.did||{}; c.didSoc=c.didSoc||{}; c.didWith=c.didWith||{};
+    for(const k of SKILL_KEYS) c.skills[k]=c.skills[k]||{lv:0,xp:0,tot:0};
+    return c; });
   G.sel=d.sel||(G.sims.find(s=>s.player)||{}).id;
   recomputeRooms();
   lastDay=dayNum(); lastHour=Math.floor(G.min/60);

@@ -46,6 +46,23 @@ You can override any of it. Click a person to select them, then click anything t
 
 Push them too far and it shows: run someone to zero energy and they collapse where they stand.
 
+## ✦ Wants
+
+Needs tell a sim what they *must* do. **Wants** tell you what this particular person would *like* to do — three live, specific goals drawn from their traits, mood, skills and relationships: *"Spend time with Dev"*, *"Reach Cooking level 4"*, *"Work off some steam"*, *"Get something new for the house"*.
+
+They're never busywork: a want is only offered if the sim can actually reach something that satisfies it, and an active want nudges their own autonomy toward it, so you watch them chase it. Completing one pays **Satisfaction**, which buys permanent reward traits — Iron Stomach, Steel Bladder, Frugal, Green Fingers, Gregarious, Workaholic, Quick Learner, Beloved — from the Goals tab.
+
+## 💷 Making a living
+
+Beyond the four careers, several objects pay their own way, each a small production loop:
+
+- **Vegetable Patch**, **Bee Hive** and **Chicken Coop** — tend them, then harvest for money *and* food
+- **Pottery Wheel**, **Easel** and **Workbench** — make things and sell them
+- **Upright Piano** — play it for the household, or compose for real money
+- **Computer** — write code for a fee
+
+And things worth saving up for: a **Hot Tub**, **Pool Table**, **Aquarium**, **Chandelier**, **Marble Statue**, **Professional Range**, **Espresso Bar** and a **Four-Poster Bed**.
+
 ## 😄 Moods
 
 Needs, surroundings, traits and recent events all produce **moodlets**, which stack into a dominant emotion. The emotion then feeds back into everything else — a **Focused** sim learns faster, a **Confident** one performs better at work, an **Angry** one is much likelier to pick a fight and much likelier to win it. Decorate a room well and everyone in it cheers up.
@@ -58,7 +75,7 @@ Each sim also has a three-step **aspiration** — the run's spine — which pays
 
 ## 🔨 Build & Buy
 
-Drag to draw walls and floors, drop doors and windows onto existing walls, and furnish from a catalogue of ~45 objects. Walls facing the camera are cut down so you can see in; press <kbd>W</kbd> to raise them.
+Drag to draw walls and floors, drop doors and windows onto existing walls, and furnish from a catalogue of 70 objects. Walls facing the camera are cut down so you can see in; press <kbd>W</kbd> to raise them.
 
 Two rules the game enforces so you can't sabotage yourself: nothing may sit in a doorway, and no placement may cut part of your lot off from the front door.
 
@@ -75,6 +92,7 @@ The thing that makes a small sim game feel big. Every beat worth reading is writ
 
 - **Drag** to pan · **scroll / pinch** to zoom · **click a person** to select
 - **Click anything** → a menu of things your selected person can do · **shift-click** to queue
+- Pick a piece in Buy mode, then **⟳ Rotate** (or <kbd>R</kbd>) turns it before you place it
 - <kbd>Space</kbd> pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> speed · <kbd>Tab</kbd> next person
 - <kbd>B</kbd> build · <kbd>N</kbd> buy · <kbd>L</kbd> live · <kbd>W</kbd> wall height · <kbd>R</kbd> rotate · <kbd>X</kbd> demolish · <kbd>Esc</kbd> cancel · <kbd>H</kbd> help
 
